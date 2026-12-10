@@ -941,6 +941,8 @@ class CommutativeForest:
         Removes redundant occurrences of the single-node tree in the forest.
         If the forest contains a tree with more than one node, removes all
         occurences of the single-node tree. Otherwise, returns the single-node tree.
+        Single-node trees of every color are treated alike, since each of them
+        is identified with the unit of the CEM Hopf algebra.
 
         :return: Singleton-reduced forest
 
@@ -953,8 +955,6 @@ class CommutativeForest:
             kr.display(f1, '\u2192', f1.singleton_reduced())
             kr.display(f2, '\u2192', f2.singleton_reduced())
         """
-        if self.colors() > 1:
-            warnings.warn("Singleton reduced representation will not respect colorings")
         out = self.simplify()
         if len(out.tree_list) > 1:
             new_tree_list = tuple(filter(lambda x: len(x.list_repr) != 1, out.tree_list))

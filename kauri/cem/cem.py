@@ -98,7 +98,7 @@ def _coproduct_helper(t):
                 if t_.list_repr is None:
                     continue
                 rep += t_.list_repr[:-1] if edge else [t_.list_repr] # Add to tree, contracting the edge if necessary
-            t_coproduct_trees.append(Tree(rep))
+            t_coproduct_trees.append(Tree(rep + [t.list_repr[-1]])) # A contracted vertex keeps the color of its root
 
         # Get forests
         for p in itertools.product(*subtree_coproduct_forests):
@@ -114,7 +114,7 @@ def _coproduct_helper(t):
                     t_list_ += f.tree_list[1:]
                 else:
                     t_list_ += f.tree_list
-            t_list_ = [Tree(root_tree_repr)] + t_list_ # Keep tree connected to root at the start
+            t_list_ = [Tree(root_tree_repr + [t.list_repr[-1]])] + t_list_ # Keep tree connected to root at the start
             t_coproduct_forests.append(Forest(t_list_))
 
     return t_coproduct_forests, t_coproduct_trees
@@ -165,8 +165,6 @@ def _safe_antipode(t):
     if not isinstance(t, Tree):
         hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
         raise TypeError("Argument to cem.antipode must be a Tree, not " + str(type(t)) + "." + hint)
-    if t.colors() > 1:
-        raise ValueError("The CEM Hopf algebra is only defined for unlabelled trees")
     return antipode_impl(t)
 
 antipode = Map(_safe_antipode)
@@ -201,8 +199,6 @@ def coproduct(t : Tree) -> TensorProductSum:
     if not isinstance(t, Tree):
         hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
         raise TypeError("Argument to cem.coproduct must be a Tree, not " + str(type(t)) + "." + hint)
-    if t.colors() > 1:
-        raise ValueError("The CEM Hopf algebra is only defined for unlabelled trees")
     return coproduct_impl(t)
 
 def map_product(f : Map, g : Map) -> Map:

@@ -16,6 +16,7 @@
 import unittest
 from kauri import Tree, Map, ident, omega, cem
 from kauri import Tree as T
+from kauri import colored_trees_up_to_order
 from math import comb
 from fractions import Fraction
 from kauri.cem.cem import coproduct_impl
@@ -551,3 +552,36 @@ class CEMOmegaOrder5Tests(unittest.TestCase):
     def test_bullets_chain2(self):
         result = Fraction(omega(bullets_c2)).limit_denominator(1000)
         self.assertEqual(result, Fraction(-1, 60))
+
+
+# ---------------------------------------------------------------------------
+# Colored trees: a contracted vertex takes the color of the root of its component
+# ---------------------------------------------------------------------------
+
+class ColoredCEMTests(unittest.TestCase):
+
+    colored_trees = [t for t in colored_trees_up_to_order(4, 2) if t.nodes() > 1]
+
+    def test_coproduct(self):
+        chain = T([[[3], 2], 1])
+        self.assertEqual(
+            T([]) @ chain + T([[3], 2]) @ T([[2], 1]) + T([[2], 1]) @ T([[3], 1]) + chain @ T([1]),
+            cem.coproduct(chain))
+        cherry = T([[1], [2], 0])
+        self.assertEqual(
+            T([]) @ cherry + T([[1], 0]) @ T([[2], 0]) + T([[2], 0]) @ T([[1], 0]) + cherry @ T([]),
+            cem.coproduct(cherry))
+
+    def test_antipode_property(self):
+        m1 = cem.antipode ^ ident
+        m2 = ident ^ cem.antipode
+        for t in self.colored_trees:
+            self.assertEqual(0, m1(t), repr(t))
+            self.assertEqual(0, m2(t), repr(t))
+
+    def test_substitution_associativity(self):
+        a = Map(lambda x: x.nodes())
+        b = Map(lambda x: 1 + sum(x.color_sequence()))
+        c = Map(lambda x: x.factorial())
+        for t in self.colored_trees:
+            self.assertEqual(((a ^ b) ^ c)(t), (a ^ (b ^ c))(t), msg=repr(t))
