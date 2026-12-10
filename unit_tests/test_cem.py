@@ -15,7 +15,7 @@
 
 import unittest
 from collections import defaultdict
-from kauri import Tree, Map, ident, omega, cem
+from kauri import Tree, Forest, Map, ident, omega, cem, gl
 from kauri import Tree as T
 from kauri import colored_trees_up_to_order
 from math import comb
@@ -575,16 +575,27 @@ class ColoredCEMTests(unittest.TestCase):
             cem.coproduct(cherry))
 
     def test_unit(self):
-        self.assertEqual(T([]) @ T([]), cem.coproduct(T([1])))
-        self.assertEqual(T([]), cem.antipode(T([1])))
+        u = T([1])
+        self.assertEqual(T([]) @ T([]), cem.coproduct(u))
+        self.assertEqual(T([]), cem.antipode(u))
+        # Maps act before this identification, so a map that is not normalised keeps its inverse
+        f = Map(lambda t: -1 if t == u else int(t.nodes() <= 1))
+        self.assertEqual(-1, cem.map_power(f, -1)(u))
+        # Other algebras are unaffected, and still warn on colored forests
+        with self.assertWarns(UserWarning):
+            self.assertEqual(gl.antipode(u), gl.map_power(gl.antipode, 1)(u))
 
     @staticmethod
-    def _forest_coproduct(forest):
+    def _without_unit(forest):
+        # T([]) is the unit, so it is dropped from products
+        return Forest(tuple(t for t in forest.tree_list if t != T([])) or (T([]),))
+
+    def _forest_coproduct(self, forest):
         # The coproduct is multiplicative
         out = cem.coproduct(forest.tree_list[0])
         for tree in forest.tree_list[1:]:
             out = out * cem.coproduct(tree)
-        return out.singleton_reduced().simplify()
+        return [(c, self._without_unit(left), self._without_unit(right)) for c, left, right in out]
 
     def test_coassociativity(self):
         # (Δ ⊗ id) ∘ Δ = (id ⊗ Δ) ∘ Δ, as an equality of the returned tensors
@@ -598,8 +609,12 @@ class ColoredCEMTests(unittest.TestCase):
             self.assertEqual(delta_id, id_delta, msg=repr(t))
 
     def test_antipode_property(self):
-        m1 = cem.antipode ^ ident
-        m2 = ident ^ cem.antipode
+        # μ ∘ (S ⊗ id) ∘ Δ = μ ∘ (id ⊗ S) ∘ Δ = 0 on trees with more than one node
         for t in self.colored_trees:
-            self.assertEqual(0, m1(t), repr(t))
-            self.assertEqual(0, m2(t), repr(t))
+            s_id, id_s = defaultdict(int), defaultdict(int)
+            for c1, left, right in cem.coproduct(t):
+                for c2, forest in (cem.antipode(left) * right).term_list:
+                    s_id[self._without_unit(forest)] += c1 * c2
+                for c2, forest in (left * cem.antipode(right)).term_list:
+                    id_s[self._without_unit(forest)] += c1 * c2
+            self.assertFalse(any(s_id.values()) or any(id_s.values()), msg=repr(t))

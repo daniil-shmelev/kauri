@@ -19,7 +19,7 @@ The CEM Hopf algebra module
 from functools import cache
 import itertools
 from ..maps import Map
-from ..trees import (Tree, PlanarTree, Forest, TensorProductSum)
+from ..trees import (Tree, PlanarTree, Forest, ForestSum, TensorProductSum)
 from ..generic_algebra import func_power
 
 
@@ -32,9 +32,11 @@ def counit_impl(t):
 @cache
 def antipode_impl(t):
 
-    # Consider the empty tree and the single node tree of any color to be equal, since the latter is the unit
-    if t.list_repr is None or len(t.list_repr) == 1:
+    # Consider the empty tree and the single node tree to be equal, since the latter is the unit
+    if t.list_repr is None:
         return Tree([]).as_forest_sum()
+    if len(t.list_repr) == 1:
+        return t.as_forest_sum()
 
     cp = coproduct_impl(t)
     out = -t.as_forest_sum() # First term, -t
@@ -44,7 +46,17 @@ def antipode_impl(t):
             continue # We've already included the -t term at the start, so move on
         out = out - c * antipode_impl(subtree) * branches
 
-    return out.singleton_reduced().simplify() # Single node tree is the unit, so can apply .singleton_reduced() here
+    # Single node tree is the unit, so can reduce here
+    return ForestSum(tuple((c, _unit_reduced(f)) for c, f in out.term_list)).simplify()
+
+def _unit_reduced(forest):
+    # Forest.singleton_reduced() for colored forests: the single-node tree of
+    # every color is the unit of the CEM Hopf algebra, and is returned as Tree([])
+    out = forest.simplify()
+    tree_list = tuple(t for t in out.tree_list if t.list_repr is None or len(t.list_repr) != 1)
+    if len(tree_list) < len(out.tree_list):
+        out = Forest(tree_list or (Tree([]),))
+    return out
 
 @cache
 def _coproduct_helper(t):
@@ -120,13 +132,13 @@ def _coproduct_helper(t):
 def _build_coproduct(t, singleton_reduce=True):
     """Build CEM coproduct TensorProductSum from _coproduct_helper output.
 
-    If singleton_reduce=True, applies singleton_reduced() to both tensor
-    factors (for display/public API). If False, preserves bullet factors
+    If singleton_reduce=True, reduces single-node trees to the unit in both
+    tensor factors (for display/public API). If False, preserves bullet factors
     and their colors (needed for convolution products where f(bullet) != 1).
     """
     f, s = _coproduct_helper(t)
     if singleton_reduce:
-        cp = zip([x.simplify().singleton_reduced() for x in f], [x.as_forest().singleton_reduced() for x in s])
+        cp = zip([_unit_reduced(x) for x in f], [_unit_reduced(x.as_forest()) for x in s])
     else:
         cp = zip([x.simplify() for x in f], s)
     return TensorProductSum(tuple((1, x[0], x[1]) for x in cp)).simplify()
@@ -163,6 +175,8 @@ def _safe_antipode(t):
     if not isinstance(t, Tree):
         hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
         raise TypeError("Argument to cem.antipode must be a Tree, not " + str(type(t)) + "." + hint)
+    if t.list_repr is not None and len(t.list_repr) == 1:
+        return Tree([]).as_forest_sum() # The single-node tree of every color is the unit
     return antipode_impl(t)
 
 antipode = Map(_safe_antipode)

@@ -941,9 +941,6 @@ class CommutativeForest:
         Removes redundant occurrences of the single-node tree in the forest.
         If the forest contains a tree with more than one node, removes all
         occurences of the single-node tree. Otherwise, returns the single-node tree.
-        Single-node trees of every color are treated alike, since each of them
-        is identified with the unit of the CEM Hopf algebra, and the single-node
-        tree returned is the uncolored one.
 
         :return: Singleton-reduced forest
 
@@ -956,10 +953,14 @@ class CommutativeForest:
             kr.display(f1, '\u2192', f1.singleton_reduced())
             kr.display(f2, '\u2192', f2.singleton_reduced())
         """
+        if self.colors() > 1:
+            warnings.warn("Singleton reduced representation will not respect colorings")
         out = self.simplify()
-        new_tree_list = tuple(t for t in out.tree_list if t.list_repr is None or len(t.list_repr) != 1)
-        if len(new_tree_list) < len(out.tree_list):
-            out = Forest(new_tree_list or (Tree([]),))
+        if len(out.tree_list) > 1:
+            new_tree_list = tuple(filter(lambda x: len(x.list_repr) != 1, out.tree_list))
+            if len(new_tree_list) == 0:
+                new_tree_list = (Tree([]),)
+            out = Forest(new_tree_list)
         return out
 
     def __matmul__(self, other: Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'TensorProductSum':
