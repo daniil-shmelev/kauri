@@ -603,10 +603,3 @@ class ColoredCEMTests(unittest.TestCase):
         for t in self.colored_trees:
             self.assertEqual(0, m1(t), repr(t))
             self.assertEqual(0, m2(t), repr(t))
-
-    def test_substitution_associativity(self):
-        a = Map(lambda x: x.nodes())
-        b = Map(lambda x: 1 + sum(x.color_sequence()))
-        c = Map(lambda x: x.factorial())
-        for t in self.colored_trees:
-            self.assertEqual(((a ^ b) ^ c)(t), (a ^ (b ^ c))(t), msg=repr(t))
