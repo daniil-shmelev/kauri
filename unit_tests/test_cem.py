@@ -14,8 +14,10 @@
 # =========================================================================
 
 import unittest
-from kauri import Tree, Map, ident, omega, cem
+from collections import defaultdict
+from kauri import Tree, Forest, Map, ident, omega, cem, gl
 from kauri import Tree as T
+from kauri import colored_trees_up_to_order
 from math import comb
 from fractions import Fraction
 from kauri.cem.cem import coproduct_impl
@@ -551,3 +553,68 @@ class CEMOmegaOrder5Tests(unittest.TestCase):
     def test_bullets_chain2(self):
         result = Fraction(omega(bullets_c2)).limit_denominator(1000)
         self.assertEqual(result, Fraction(-1, 60))
+
+
+# ---------------------------------------------------------------------------
+# Colored trees: a contracted vertex takes the color of the root of its component,
+# and the single-node tree of every color is the unit, returned as T([])
+# ---------------------------------------------------------------------------
+
+class ColoredCEMTests(unittest.TestCase):
+
+    colored_trees = [t for t in colored_trees_up_to_order(4, 2) if t.nodes() > 1]
+
+    def test_coproduct(self):
+        chain = T([[[3], 2], 1])
+        self.assertEqual(
+            T([]) @ chain + T([[3], 2]) @ T([[2], 1]) + T([[2], 1]) @ T([[3], 1]) + chain @ T([]),
+            cem.coproduct(chain))
+        cherry = T([[1], [2], 0])
+        self.assertEqual(
+            T([]) @ cherry + T([[1], 0]) @ T([[2], 0]) + T([[2], 0]) @ T([[1], 0]) + cherry @ T([]),
+            cem.coproduct(cherry))
+
+    def test_unit(self):
+        u = T([1])
+        self.assertEqual(T([]) @ T([]), cem.coproduct(u))
+        self.assertEqual(T([]), cem.antipode(u))
+        # Maps act before this identification, so a map that is not normalised keeps its inverse
+        f = Map(lambda t: -1 if t == u else int(t.nodes() <= 1))
+        self.assertEqual(-1, cem.map_power(f, -1)(u))
+        # Other algebras are unaffected, and still warn on colored forests
+        with self.assertWarns(UserWarning):
+            self.assertEqual(gl.antipode(u), gl.map_power(gl.antipode, 1)(u))
+
+    @staticmethod
+    def _without_unit(forest):
+        # T([]) is the unit, so it is dropped from products
+        return Forest(tuple(t for t in forest.tree_list if t != T([])) or (T([]),))
+
+    def _forest_coproduct(self, forest):
+        # The coproduct is multiplicative
+        out = cem.coproduct(forest.tree_list[0])
+        for tree in forest.tree_list[1:]:
+            out = out * cem.coproduct(tree)
+        return [(c, self._without_unit(left), self._without_unit(right)) for c, left, right in out]
+
+    def test_coassociativity(self):
+        # (Δ ⊗ id) ∘ Δ = (id ⊗ Δ) ∘ Δ, as an equality of the returned tensors
+        for t in self.colored_trees:
+            delta_id, id_delta = defaultdict(int), defaultdict(int)
+            for c1, left, right in cem.coproduct(t):
+                for c2, left2, mid in self._forest_coproduct(left):
+                    delta_id[left2, mid, right] += c1 * c2
+                for c2, mid, right2 in self._forest_coproduct(right):
+                    id_delta[left, mid, right2] += c1 * c2
+            self.assertEqual(delta_id, id_delta, msg=repr(t))
+
+    def test_antipode_property(self):
+        # μ ∘ (S ⊗ id) ∘ Δ = μ ∘ (id ⊗ S) ∘ Δ = 0 on trees with more than one node
+        for t in self.colored_trees:
+            s_id, id_s = defaultdict(int), defaultdict(int)
+            for c1, left, right in cem.coproduct(t):
+                for c2, forest in (cem.antipode(left) * right).term_list:
+                    s_id[self._without_unit(forest)] += c1 * c2
+                for c2, forest in (left * cem.antipode(right)).term_list:
+                    id_s[self._without_unit(forest)] += c1 * c2
+            self.assertFalse(any(s_id.values()) or any(id_s.values()), msg=repr(t))
