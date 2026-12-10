@@ -32,11 +32,9 @@ def counit_impl(t):
 @cache
 def antipode_impl(t):
 
-    # Consider the empty tree and the single node tree to be equal, since the latter is the unit
-    if t.list_repr is None:
+    # Consider the empty tree and the single node tree of any color to be equal, since the latter is the unit
+    if t.list_repr is None or len(t.list_repr) == 1:
         return Tree([]).as_forest_sum()
-    if len(t.list_repr) == 1:
-        return t.as_forest_sum()
 
     cp = coproduct_impl(t)
     out = -t.as_forest_sum() # First term, -t
@@ -122,13 +120,13 @@ def _coproduct_helper(t):
 def _build_coproduct(t, singleton_reduce=True):
     """Build CEM coproduct TensorProductSum from _coproduct_helper output.
 
-    If singleton_reduce=True, applies singleton_reduced() to left forests
-    (for display/public API). If False, preserves bullet factors (needed
-    for convolution products where f(bullet) != 1).
+    If singleton_reduce=True, applies singleton_reduced() to both tensor
+    factors (for display/public API). If False, preserves bullet factors
+    and their colors (needed for convolution products where f(bullet) != 1).
     """
     f, s = _coproduct_helper(t)
     if singleton_reduce:
-        cp = zip([x.simplify().singleton_reduced() for x in f], s)
+        cp = zip([x.simplify().singleton_reduced() for x in f], [x.as_forest().singleton_reduced() for x in s])
     else:
         cp = zip([x.simplify() for x in f], s)
     return TensorProductSum(tuple((1, x[0], x[1]) for x in cp)).simplify()

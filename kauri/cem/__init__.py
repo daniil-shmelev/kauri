@@ -58,7 +58,8 @@ The ``kauri.cem`` sub-package implements the Calaque, Ebrahimi-Fard and Manchon 
     Colored trees are supported. Every connected component of :math:`s` keeps
     its colors, and the vertex of :math:`t / s` onto which a component is
     contracted takes the color of the root of that component. The single-node
-    tree of every color is identified with the unit.
+    tree of every color is identified with the unit, which the coproduct and
+    the antipode return as the uncolored single-node tree.
 
 """
 

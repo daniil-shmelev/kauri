@@ -14,6 +14,7 @@
 # =========================================================================
 
 import unittest
+from collections import defaultdict
 from kauri import Tree, Map, ident, omega, cem
 from kauri import Tree as T
 from kauri import colored_trees_up_to_order
@@ -555,7 +556,8 @@ class CEMOmegaOrder5Tests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Colored trees: a contracted vertex takes the color of the root of its component
+# Colored trees: a contracted vertex takes the color of the root of its component,
+# and the single-node tree of every color is the unit, returned as T([])
 # ---------------------------------------------------------------------------
 
 class ColoredCEMTests(unittest.TestCase):
@@ -565,12 +567,35 @@ class ColoredCEMTests(unittest.TestCase):
     def test_coproduct(self):
         chain = T([[[3], 2], 1])
         self.assertEqual(
-            T([]) @ chain + T([[3], 2]) @ T([[2], 1]) + T([[2], 1]) @ T([[3], 1]) + chain @ T([1]),
+            T([]) @ chain + T([[3], 2]) @ T([[2], 1]) + T([[2], 1]) @ T([[3], 1]) + chain @ T([]),
             cem.coproduct(chain))
         cherry = T([[1], [2], 0])
         self.assertEqual(
             T([]) @ cherry + T([[1], 0]) @ T([[2], 0]) + T([[2], 0]) @ T([[1], 0]) + cherry @ T([]),
             cem.coproduct(cherry))
+
+    def test_unit(self):
+        self.assertEqual(T([]) @ T([]), cem.coproduct(T([1])))
+        self.assertEqual(T([]), cem.antipode(T([1])))
+
+    @staticmethod
+    def _forest_coproduct(forest):
+        # The coproduct is multiplicative
+        out = cem.coproduct(forest.tree_list[0])
+        for tree in forest.tree_list[1:]:
+            out = out * cem.coproduct(tree)
+        return out.singleton_reduced().simplify()
+
+    def test_coassociativity(self):
+        # (Δ ⊗ id) ∘ Δ = (id ⊗ Δ) ∘ Δ, as an equality of the returned tensors
+        for t in self.colored_trees:
+            delta_id, id_delta = defaultdict(int), defaultdict(int)
+            for c1, left, right in cem.coproduct(t):
+                for c2, left2, mid in self._forest_coproduct(left):
+                    delta_id[left2, mid, right] += c1 * c2
+                for c2, mid, right2 in self._forest_coproduct(right):
+                    id_delta[left, mid, right2] += c1 * c2
+            self.assertEqual(delta_id, id_delta, msg=repr(t))
 
     def test_antipode_property(self):
         m1 = cem.antipode ^ ident
