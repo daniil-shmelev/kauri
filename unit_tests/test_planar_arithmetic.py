@@ -255,3 +255,24 @@ class ForestSumInteropTests(unittest.TestCase):
         left = PlanarTree([[], [[]]]) * PlanarTree([])
         right = PlanarTree([]) * PlanarTree([[], [[]]])
         self.assertNotEqual(left, right)
+
+    def test_copy_and_deepcopy(self):
+        import copy
+
+        t = PlanarTree([[], [[]]])
+        f = NoncommutativeForest((self.bullet, self.chain2))
+        self.assertIs(copy.copy(t), t)
+        self.assertIs(copy.deepcopy(t), t)
+        self.assertIs(copy.copy(f), f)
+        self.assertIs(copy.deepcopy(f), f)
+
+    def test_scalar_equality_and_join_validation(self):
+        from kauri.trees import EMPTY_PLANAR_TREE
+
+        self.assertEqual(EMPTY_PLANAR_TREE, 1)
+        self.assertEqual(EMPTY_ORDERED_FOREST, 1)
+        self.assertEqual(EMPTY_PLANAR_TREE.as_forest_sum(), 1)
+        self.assertEqual(0 * self.bullet, 0)
+        self.assertNotEqual(self.bullet, 1)
+        with self.assertRaises(TypeError):
+            NoncommutativeForest((self.bullet,)).join(root_color="red")

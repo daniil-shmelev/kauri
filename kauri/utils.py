@@ -17,20 +17,25 @@
 Back-end utility functions
 """
 
+from __future__ import annotations
+
 import math
+from collections import Counter
 from functools import cache
 
 
 def _to_list(obj):
     """Convert a tuple representation to a list representation."""
     if isinstance(obj, tuple):
-        return list(_to_list(el) for el in obj)
+        return [_to_list(el) for el in obj]
     return obj
 
 
 def _check_valid(obj):
     """Check that obj is a valid list representation for a tree."""
-    if obj == tuple() or obj == []:
+    if not isinstance(obj, (tuple, list)):
+        return False
+    if not obj:
         return True
     for el in obj[:-1]:
         if not isinstance(el, (tuple, list)) or not _check_valid(el):
@@ -48,7 +53,7 @@ def _check_valid(obj):
 
 def _to_labelled_tuple(obj):
     """Convert an unlabelled repr, e.g. [[]], to a labelled one, e.g. [[0], 0]."""
-    if obj == tuple() or obj == []:
+    if not obj:
         return (0,)
     out = tuple(_to_labelled_tuple(el) for el in obj[:-1])
     if isinstance(obj[-1], int):
@@ -117,22 +122,10 @@ def _factorial(rep):
 @cache
 def _sigma(rep):
     """Compute the symmetry factor sigma of a tree representation."""
-    if rep is None or rep == tuple():
+    if not rep:
         return 1
-    rep_dict = {}
-    unique_rep = []
-    for r in rep:
-        if r in rep_dict:
-            rep_dict[r] += 1
-        else:
-            rep_dict[r] = 1
-            unique_rep.append(r)
-
-    out = 1
-    for r in unique_rep:
-        k = rep_dict[r]
-        out *= math.factorial(k) * (_sigma(r) ** k)
-    return out
+    counts = Counter(rep)
+    return math.prod(math.factorial(k) * (_sigma(r) ** k) for r, k in counts.items())
 
 
 class LabelledReprComparison:

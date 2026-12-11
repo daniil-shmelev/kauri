@@ -18,6 +18,8 @@ We provide a handful of Runge-Kutta schemes for convenience, as instances of the
 We list these below, along with their Butcher tableaux.
 """
 
+from __future__ import annotations
+
 from math import sqrt
 
 from .rk import RK
@@ -342,7 +344,7 @@ Butcher’s Lobatto formula of order 6.
 #######################################################################################
 
 
-def EES25(x):
+def EES25(x: float) -> RK:
     """
     The Explicit and Effectively Symmetric scheme of order 2 and antisymmetric order 5,
     :math:`EES(2,5;x)` :cite:`shmelev2025ees`.
@@ -378,7 +380,7 @@ def EES25(x):
     return RK(A, b, "EES25")
 
 
-def EES27(x, plus=True):
+def EES27(x: float, plus: bool = True) -> RK:
     """
     The Explicit and Effectively Symmetric scheme of order 2 and antisymmetric order 7,
     :math:`EES(2,7;x)`. For the Butcher tableau, see :cite:`shmelev2025ees`.

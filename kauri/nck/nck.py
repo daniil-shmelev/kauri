@@ -29,6 +29,8 @@ The non-commutative concatenation product means the antipode is an
 :func:`antipode` therefore uses ``anti=True`` to reverse forest order.
 """
 
+from __future__ import annotations
+
 from functools import cache
 from itertools import product as iter_product
 
@@ -49,7 +51,7 @@ from ..trees import (
 # ---------------------------------------------------------------------------
 
 
-def counit_impl(t):
+def counit_impl(t: PlanarTree) -> int:
     return 1 if t.list_repr is None else 0
 
 
@@ -59,7 +61,7 @@ def counit_impl(t):
 
 
 @cache
-def coproduct_impl(t):
+def coproduct_impl(t: PlanarTree) -> TensorProductSum:
     if not isinstance(t, PlanarTree):
         raise TypeError(
             f"Argument to nck.coproduct must be a PlanarTree, not {type(t)}. "
@@ -116,7 +118,7 @@ def _forest_sum_mul_tree(fs, tree):
 
 
 @cache
-def antipode_impl(t):
+def antipode_impl(t: PlanarTree) -> ForestSum:
     if t.list_repr is None:
         return ForestSum(((1, EMPTY_ORDERED_FOREST),))
 
@@ -157,12 +159,10 @@ The counit :math:`\\varepsilon` of the NCK Hopf algebra.
 """
 
 
-def _safe_antipode(t):
+def _safe_antipode(t: PlanarTree) -> ForestSum:
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use bck.antipode instead." if isinstance(t, Tree) else ""
-        raise TypeError(
-            "Argument to nck.antipode must be a PlanarTree, not " + str(type(t)) + "." + hint
-        )
+        raise TypeError(f"Argument to nck.antipode must be a PlanarTree, not {type(t)}.{hint}")
     return antipode_impl(t)
 
 
@@ -202,9 +202,7 @@ def coproduct(t: PlanarTree) -> TensorProductSum:
     """
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use bck.coproduct instead." if isinstance(t, Tree) else ""
-        raise TypeError(
-            "Argument to nck.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint
-        )
+        raise TypeError(f"Argument to nck.coproduct must be a PlanarTree, not {type(t)}.{hint}")
     return coproduct_impl(t)
 
 
@@ -241,10 +239,7 @@ def map_product(f: Map, g: Map) -> Map:
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
         raise TypeError(
-            "Arguments in nck.map_product must be of type Map, not "
-            + str(type(f))
-            + " and "
-            + str(type(g))
+            f"Arguments in nck.map_product must be of type Map, not {type(f)} and {type(g)}"
         )
     return Map(lambda t: func_product(t, f.func, g.func, coproduct_impl, anti1=f.anti))
 
@@ -273,9 +268,9 @@ def map_power(f: Map, exponent: int) -> Map:
         print(f_sq(PlanarTree([[]])))
     """
     if not isinstance(f, Map):
-        raise TypeError("f must be a Map, not " + str(type(f)))
+        raise TypeError(f"f must be a Map, not {type(f)}")
     if not isinstance(exponent, int):
-        raise TypeError("exponent must be an int, not " + str(type(exponent)))
+        raise TypeError(f"exponent must be an int, not {type(exponent)}")
     return Map(
         lambda t: func_power(
             t, f.func, exponent, coproduct_impl, counit_impl, antipode_impl, anti1=f.anti
