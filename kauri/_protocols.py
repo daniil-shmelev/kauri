@@ -21,6 +21,8 @@ Both the non-planar (Tree/Forest/ForestSum) and planar
 structurally, enabling generic algebra code to work with either family.
 """
 
+from __future__ import annotations
+
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -31,16 +33,22 @@ class TreeLike(Protocol):
 
     def nodes(self) -> int: ...
 
+    def as_forest(self) -> ForestLike: ...
+
+    def as_forest_sum(self) -> ForestSumLike: ...
+
 
 @runtime_checkable
 class ForestLike(Protocol):
     tree_list: tuple
 
-    def simplify(self) -> "ForestLike": ...
+    def simplify(self) -> ForestLike: ...
+
+    def as_forest_sum(self) -> ForestSumLike: ...
 
 
 @runtime_checkable
 class ForestSumLike(Protocol):
     term_list: tuple
 
-    def simplify(self) -> "ForestSumLike": ...
+    def simplify(self) -> ForestSumLike: ...

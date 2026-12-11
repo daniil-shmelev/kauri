@@ -100,3 +100,13 @@ class BCKTests(unittest.TestCase):
         self.assertAlmostEqual(1.0, c[-1])
         for c_ in c[:-1]:
             self.assertAlmostEqual(0.0, float(c_))
+
+    def test_call_type_validation(self):
+        y1 = sp.symbols("y1")
+        y = sp.Matrix([y1])
+        f = sp.Matrix([y1])
+        bs = BSeries(y, f, exact_weights, 2)
+        with self.assertRaises(TypeError):
+            bs(1.0, 0.1)
+        with self.assertRaises(TypeError):
+            bs([1.0], "0.1")

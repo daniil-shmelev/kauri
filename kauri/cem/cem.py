@@ -17,6 +17,8 @@
 The CEM Hopf algebra module
 """
 
+from __future__ import annotations
+
 import itertools
 from functools import cache
 
@@ -25,15 +27,15 @@ from ..maps import Map
 from ..trees import Forest, ForestSum, PlanarTree, TensorProductSum, Tree
 
 
-def counit_impl(t):
-    # Return 1 if t is the empty tree or the single-node tree (unit in CEM), otherwise 0
+def counit_impl(t: Tree) -> int:
+    """Return 1 if ``t`` is the empty tree or the single-node tree (unit in CEM), else 0."""
     if t.list_repr is None:
         return 1
     return 1 if len(t.list_repr) == 1 else 0
 
 
 @cache
-def antipode_impl(t):
+def antipode_impl(t: Tree) -> ForestSum:
 
     # Consider the empty tree and the single node tree to be equal, since the latter is the unit
     if t.list_repr is None:
@@ -156,7 +158,7 @@ def _build_coproduct(t, singleton_reduce=True):
 
 
 @cache
-def _coproduct_raw(t):
+def _coproduct_raw(t: Tree) -> TensorProductSum:
     """Internal coproduct preserving bullet factors, cached for convolution use."""
     if not isinstance(t, Tree):
         hint = (
@@ -164,18 +166,18 @@ def _coproduct_raw(t):
             if isinstance(t, PlanarTree)
             else ""
         )
-        raise TypeError("CEM coproduct expects a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"CEM coproduct expects a Tree, not {type(t)}.{hint}")
     return _build_coproduct(t, singleton_reduce=False)
 
 
-def coproduct_impl(t):
+def coproduct_impl(t: Tree) -> TensorProductSum:
     if not isinstance(t, Tree):
         hint = (
             " The CEM algebra is only defined for non-planar trees."
             if isinstance(t, PlanarTree)
             else ""
         )
-        raise TypeError("CEM coproduct expects a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"CEM coproduct expects a Tree, not {type(t)}.{hint}")
     return _build_coproduct(t, singleton_reduce=True)
 
 
@@ -194,14 +196,14 @@ The counit :math:`\\varepsilon_{CEM}` of the CEM Hopf algebra.
 """
 
 
-def _safe_antipode(t):
+def _safe_antipode(t: Tree) -> ForestSum:
     if not isinstance(t, Tree):
         hint = (
             " The CEM algebra is only defined for non-planar trees."
             if isinstance(t, PlanarTree)
             else ""
         )
-        raise TypeError("Argument to cem.antipode must be a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"Argument to cem.antipode must be a Tree, not {type(t)}.{hint}")
     if t.list_repr is not None and len(t.list_repr) == 1:
         return Tree([]).as_forest_sum()  # The single-node tree of every color is the unit
     return antipode_impl(t)
@@ -243,9 +245,7 @@ def coproduct(t: Tree) -> TensorProductSum:
             if isinstance(t, PlanarTree)
             else ""
         )
-        raise TypeError(
-            "Argument to cem.coproduct must be a Tree, not " + str(type(t)) + "." + hint
-        )
+        raise TypeError(f"Argument to cem.coproduct must be a Tree, not {type(t)}.{hint}")
     return coproduct_impl(t)
 
 
@@ -275,10 +275,7 @@ def map_product(f: Map, g: Map) -> Map:
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
         raise TypeError(
-            "Arguments in cem.map_product must be of type Map, not "
-            + str(type(f))
-            + " and "
-            + str(type(g))
+            f"Arguments in cem.map_product must be of type Map, not {type(f)} and {type(g)}"
         )
     return f ^ g
 
@@ -308,9 +305,9 @@ def map_power(f: Map, exponent: int) -> Map:
     """
 
     if not isinstance(f, Map):
-        raise TypeError("f must be a Map, not " + str(type(f)))
+        raise TypeError(f"f must be a Map, not {type(f)}")
     if not isinstance(exponent, int):
-        raise TypeError("exponent must be an int, not " + str(type(exponent)))
+        raise TypeError(f"exponent must be an int, not {type(exponent)}")
 
     return Map(
         lambda x: func_power(

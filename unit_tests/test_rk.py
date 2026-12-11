@@ -127,3 +127,15 @@ class RKTests(unittest.TestCase):
         rk = EES27(0.1)
         self.assertEqual(2, rk.order())
         self.assertEqual(7, rk.antisymmetric_order())
+
+    def test_step_and_run_accept_int_scalars(self):
+        y1 = euler.step([1.0], 0, lambda t, y: y, 1)
+        self.assertAlmostEqual(2.0, float(y1[0]))
+        t_vals, y_vals = euler.run([1.0], 0, 1, lambda t, y: y, 2)
+        self.assertEqual(len(t_vals), 3)
+        self.assertAlmostEqual(2.25, float(y_vals[-1][0]))
+
+    def test_rk_symbolic_weight_does_not_mutate_mask(self):
+        mask = [[1, 1], [1, 1]]
+        rk_symbolic_weight(Tree([[]]), 2, explicit=True, a_mask=mask)
+        self.assertEqual(mask, [[1, 1], [1, 1]])

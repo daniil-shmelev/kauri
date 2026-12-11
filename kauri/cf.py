@@ -37,13 +37,17 @@ the combined construction gives associative composition on the MKW Hopf
 algebra — the correct Lie-group LB-series character of the method.
 """
 
+from __future__ import annotations
+
+from collections.abc import Sequence
 from functools import cache
 from math import factorial
+from typing import Any
 
 from ._protocols import ForestLike
 from .generic_algebra import mkw_base_char_func, sign_factor
 from .maps import Map
-from .mkw.mkw import _as_basis_aware_map
+from .mkw.mkw import as_basis_aware_map, b_plus
 from .mkw.mkw import map_product as mkw_map_product
 from .rk import (
     RK,
@@ -52,6 +56,12 @@ from .rk import (
     _elementary_symbolic,
 )
 from .trees import EMPTY_PLANAR_TREE, PlanarTree
+
+
+def _symmetry_defect_map(alpha: Map) -> Map:
+    """Return the MKW symmetry defect ``D = (sign . alpha) *_MKW alpha``."""
+    sign_alpha = as_basis_aware_map(lambda x: sign_factor(x) * alpha(x))
+    return mkw_map_product(sign_alpha, alpha)
 
 
 class CFMethod:
@@ -64,7 +74,12 @@ class CFMethod:
     :param name: Optional name for display.
     """
 
-    def __init__(self, a, betas, name=None):
+    def __init__(
+        self,
+        a: Sequence[Sequence[Any]],
+        betas: Sequence[Sequence[Any]],
+        name: str | None = None,
+    ) -> None:
         if not betas:
             raise ValueError("At least one exponential required")
         self.s = len(betas[0])
@@ -112,7 +127,7 @@ class CFMethod:
             return self._lb_character
 
         exp_maps = [
-            _as_basis_aware_map(
+            as_basis_aware_map(
                 mkw_base_char_func(self.exponential_rk(idx).elementary_weights_map().func)
             )
             for idx in range(self.J)
@@ -162,7 +177,7 @@ class CFMethod:
                     memo[key] = sympy.expand(_elementary_symbolic(key, a_sym, b_idx, self.s))
                 return memo[key]
 
-            exp_maps.append(_as_basis_aware_map(mkw_base_char_func(tree_fn)))
+            exp_maps.append(as_basis_aware_map(mkw_base_char_func(tree_fn)))
 
         result = exp_maps[0]
         for idx in range(1, self.J):
@@ -181,13 +196,8 @@ class CFMethod:
 
         :rtype: Map
         """
-        if self._symmetry_defect is not None:
-            return self._symmetry_defect
-
-        alpha = self.lb_character()
-        sign_alpha = _as_basis_aware_map(lambda x: sign_factor(x) * alpha(x))
-
-        self._symmetry_defect = mkw_map_product(sign_alpha, alpha)
+        if self._symmetry_defect is None:
+            self._symmetry_defect = _symmetry_defect_map(self.lb_character())
         return self._symmetry_defect
 
     def planar_order(self, tol: float = 1e-10, limit: int = 10) -> int:
@@ -229,7 +239,7 @@ class ReusedStageCFMethod:
     coefficient ``g_final(B_+(omega))``.
     """
 
-    def __init__(self, a, b, name=None):
+    def __init__(self, a: Sequence[Any], b: Sequence[Any], name: str | None = None) -> None:
         if not b:
             raise ValueError("At least one exponential required")
         if len(a) != len(b) - 1:
@@ -240,13 +250,9 @@ class ReusedStageCFMethod:
         self.B = list(b)
         self.s = len(self.B)
         self.name = name
-        self._lb_character = None
-        self._symbolic_lb_character = None
-        self._symmetry_defect = None
-
-    @staticmethod
-    def _b_plus(trees: tuple) -> PlanarTree:
-        return PlanarTree(tuple(t.list_repr for t in trees) + (0,))
+        self._lb_character: Map | None = None
+        self._symbolic_lb_character: Map | None = None
+        self._symmetry_defect: Map | None = None
 
     def _owren_rows(self, a_coeffs, b_coeffs):
         """Rows of exponentials induced by the reusable low-storage prefixes."""
@@ -285,8 +291,8 @@ class ReusedStageCFMethod:
 
             total = zero
             for split in range(len(children) + 1):
-                left = self._b_plus(children[:split]).list_repr
-                right = self._b_plus(children[split:]).list_repr
+                left = b_plus(children[:split]).list_repr
+                right = b_plus(children[split:]).list_repr
                 total = total + (
                     g(row_index, exp_count - 1, left) * exp_character(row_index, exp_count, right)
                 )
@@ -323,36 +329,26 @@ class ReusedStageCFMethod:
                 trees = tuple(t for t in x.tree_list if t.list_repr is not None)
                 if not trees:
                     return one
-                grafted = self._b_plus(trees)
+                grafted = b_plus(trees)
                 return g(final_row, len(rows[final_row]), grafted.list_repr)
 
             if x == EMPTY_PLANAR_TREE:
                 return one
-            grafted = self._b_plus((x,))
+            grafted = b_plus((x,))
             return g(final_row, len(rows[final_row]), grafted.list_repr)
 
-        return _as_basis_aware_map(_char)
+        return as_basis_aware_map(_char)
 
     def projected_rk(self) -> RK:
         """Projected RK tableau induced by the low-storage recurrence."""
-        zero = self.B[0] * 0
-        one = zero + 1
-
-        rows = [[zero for _ in range(self.s)] for _ in range(self.s)]
-        cumulative = [zero for _ in range(self.s)]
-        stage = [zero for _ in range(self.s)]
-        stage[0] = one
-
-        for i, coeff in enumerate(self.B):
-            cumulative = [c + coeff * w for c, w in zip(cumulative, stage)]
-            if i + 1 < self.s:
-                rows[i + 1] = list(cumulative)
-                stage = [self.A[i] * w for w in stage]
-                stage[i + 1] = stage[i + 1] + one
-
+        owren_rows, zero, _ = self._owren_rows(self.A, self.B)
+        summed = [
+            [sum((vec[j] for vec in exp_list), zero) for j in range(self.s)]
+            for exp_list in owren_rows
+        ]
         return RK(
-            rows,
-            cumulative,
+            summed[: self.s],
+            summed[self.s],
             name=(self.name + " (projected)") if self.name else None,
         )
 
@@ -377,9 +373,7 @@ class ReusedStageCFMethod:
     def symmetry_defect_map(self) -> Map:
         """MKW/LB symmetry defect ``D = (sign . alpha) *_MKW alpha``."""
         if self._symmetry_defect is None:
-            alpha = self.lb_character()
-            sign_alpha = _as_basis_aware_map(lambda x: sign_factor(x) * alpha(x))
-            self._symmetry_defect = mkw_map_product(sign_alpha, alpha)
+            self._symmetry_defect = _symmetry_defect_map(self.lb_character())
         return self._symmetry_defect
 
     def mkw_composition_symmetry_defect_map(self) -> Map:

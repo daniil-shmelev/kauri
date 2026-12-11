@@ -17,33 +17,32 @@ This module provides instances of ``kauri.Map`` related to the odd-even
 decomposition applied to the BCK Hopf algebra :cite:`shmelev2025ees, aguiar2006combinatorial`.
 """
 
-__all__ = ["id_sqrt", "minus", "plus"]
+from __future__ import annotations
 
 from functools import cache
 
 from .bck import antipode
 from .generic_algebra import apply_map
 from .maps import Map, ident, sign
-from .trees import Tree
+from .trees import ForestSum, Tree
+
+__all__ = ["id_sqrt", "minus", "plus"]
 
 
 @cache
-def _id_sqrt(self):  # Id^{1/2}
-    if not isinstance(self, Tree):
+def _id_sqrt(t: Tree) -> ForestSum:  # Id^{1/2}
+    if not isinstance(t, Tree):
         raise TypeError(
-            f"oddeven.id_sqrt expects a Tree, not {type(self)}. "
+            f"oddeven.id_sqrt expects a Tree, not {type(t)}. "
             "Use planar_oddeven.id_sqrt for PlanarTree."
         )
-    if self.equals(Tree(None)):
+    if t.equals(Tree(None)):
         return Tree(None) * 1
-    if self.equals(Tree([])):
+    if t.equals(Tree([])):
         return Tree([]) * 0.5
-    else:
-        out = (ident**2)(self) - 2 * self
-        out = apply_map(out, _id_sqrt)
-        out = (self - out) * 0.5
-        out = out.simplify()
-        return out
+    out = (ident**2)(t) - 2 * t
+    out = apply_map(out, _id_sqrt)
+    return ((t - out) * 0.5).simplify()
 
 
 id_sqrt = Map(_id_sqrt)

@@ -30,9 +30,13 @@ preserves symmetry, so kauri's MKW characters are always
 shuffle-symmetric.  Asymmetric MKW characters are not supported.
 """
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from functools import cache
 from itertools import combinations
 from itertools import product as iter_product
+from typing import Any
 
 from .._protocols import ForestLike
 from ..generic_algebra import (
@@ -116,7 +120,7 @@ def _shuffle_forestsums(fs1: ForestSum, fs2: ForestSum) -> ForestSum:
 # ---------------------------------------------------------------------------
 
 
-def counit_impl(t):
+def counit_impl(t: PlanarTree) -> int:
     return 1 if t.list_repr is None else 0
 
 
@@ -126,7 +130,7 @@ def counit_impl(t):
 
 
 @cache
-def coproduct_impl(t):
+def coproduct_impl(t: PlanarTree) -> TensorProductSum:
     """MKW coproduct on trees via left-admissible cuts.
 
     For a tree τ = B₊(τ₁, …, τₖ), the left-admissible cuts require
@@ -206,8 +210,8 @@ def coproduct_impl(t):
 
             # Shuffle internal left forests from different children
             shuffled = lefts[0].as_forest_sum()
-            for i in range(1, len(lefts)):
-                shuffled = _shuffle_forestsum_with_forest(shuffled, lefts[i])
+            for left_forest in lefts[1:]:
+                shuffled = _shuffle_forestsum_with_forest(shuffled, left_forest)
 
             # Shuffle the root-level prefix with the internal forests
             # (different vertices → shuffle)
@@ -220,14 +224,16 @@ def coproduct_impl(t):
     return TensorProductSum(tuple(raw_terms)).simplify()
 
 
-def _b_plus(trees: tuple) -> PlanarTree:
-    """Graft the given trees onto a new root of colour 0.  This is the
-    B+ operation of Munthe-Kaas--Wright (and Connes-Kreimer); ``trees``
-    must be a tuple of non-empty PlanarTrees."""
+def b_plus(trees: tuple[PlanarTree, ...]) -> PlanarTree:
+    """Graft the given trees onto a new root of colour 0.
+
+    This is the B+ operation of Munthe-Kaas--Wright (and Connes-Kreimer);
+    ``trees`` must be a tuple of non-empty PlanarTrees.
+    """
     return PlanarTree(tuple(t.list_repr for t in trees) + (0,))
 
 
-def _basis_aware_func(m: "Map"):
+def basis_aware_func(m: Map) -> Callable[[Any], Any]:
     """Return ``m.func`` if ``m`` is already a basis-aware MKW Map (i.e. its
     ``func`` handles both trees and ordered forests); otherwise wrap
     ``m.func`` as an MKW base character via :func:`mkw_base_char_func`.
@@ -238,13 +244,19 @@ def _basis_aware_func(m: "Map"):
     return mkw_base_char_func(m.func)
 
 
-def _as_basis_aware_map(func, *, cache_key: bool = True) -> "Map":
+def as_basis_aware_map(func: Callable[[Any], Any]) -> Map:
     """Build a ``Map(extension='shuffle')`` from a basis-aware ``func`` and
     tag it ``_mkw_basis_aware = True`` so that subsequent convolutions
     skip redundant wrapping."""
     m = Map(func, extension="shuffle")
     m._mkw_basis_aware = True
     return m
+
+
+# Backwards-compatible private aliases
+_b_plus = b_plus
+_basis_aware_func = basis_aware_func
+_as_basis_aware_map = as_basis_aware_map
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +296,7 @@ def forest_coproduct_impl(forest: OrderedForest) -> TensorProductSum:
         # 1-tree forest already, matching the forest-coproduct convention).
         return coproduct_impl(trees[0])
 
-    parent = _b_plus(trees)
+    parent = b_plus(trees)
     parent_cp = coproduct_impl(parent)
 
     raw_terms = []
@@ -347,7 +359,7 @@ def _forest_antipode(forest):
     if len(trees) == 1:
         return antipode_impl(trees[0])
 
-    parent = _b_plus(trees)
+    parent = b_plus(trees)
     cp = coproduct_impl(parent)
 
     the_forest = OrderedForest(trees)
@@ -380,7 +392,7 @@ def _forest_antipode(forest):
 
 
 @cache
-def antipode_impl(t):
+def antipode_impl(t: PlanarTree) -> ForestSum:
     if t.list_repr is None:
         return ForestSum(((1, EMPTY_ORDERED_FOREST),))
 
@@ -416,7 +428,7 @@ def _counit_basis(x):
     return counit_impl(x)
 
 
-counit = _as_basis_aware_map(_counit_basis)
+counit = as_basis_aware_map(_counit_basis)
 counit.__doc__ = """
 The counit :math:`\\varepsilon` of the MKW Hopf algebra.
 
@@ -440,12 +452,11 @@ def _safe_antipode(x):
         return _forest_antipode(x)
     hint = " For non-planar trees, use bck.antipode instead." if isinstance(x, Tree) else ""
     raise TypeError(
-        "Argument to mkw.antipode must be a PlanarTree or OrderedForest, "
-        "not " + str(type(x)) + "." + hint
+        f"Argument to mkw.antipode must be a PlanarTree or OrderedForest, not {type(x)}.{hint}"
     )
 
 
-antipode = _as_basis_aware_map(_safe_antipode)
+antipode = as_basis_aware_map(_safe_antipode)
 antipode.__doc__ = """
 The antipode :math:`S` of the MKW Hopf algebra.
 
@@ -484,13 +495,11 @@ def coproduct(t: PlanarTree) -> TensorProductSum:
     """
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use bck.coproduct instead." if isinstance(t, Tree) else ""
-        raise TypeError(
-            "Argument to mkw.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint
-        )
+        raise TypeError(f"Argument to mkw.coproduct must be a PlanarTree, not {type(t)}.{hint}")
     return coproduct_impl(t)
 
 
-def shuffle_product(f1, f2) -> ForestSum:
+def shuffle_product(f1: PlanarTree | OrderedForest, f2: PlanarTree | OrderedForest) -> ForestSum:
     """
     The shuffle product of two ordered forests (or planar trees).
 
@@ -558,19 +567,16 @@ def map_product(f: Map, g: Map) -> Map:
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
         raise TypeError(
-            "Arguments in mkw.map_product must be of type Map, not "
-            + str(type(f))
-            + " and "
-            + str(type(g))
+            f"Arguments in mkw.map_product must be of type Map, not {type(f)} and {type(g)}"
         )
 
-    f_fn = _basis_aware_func(f)
-    g_fn = _basis_aware_func(g)
+    f_fn = basis_aware_func(f)
+    g_fn = basis_aware_func(g)
 
-    def conv(x):
+    def conv(x: Any) -> Any:
         return mkw_convolution_func(x, f_fn, g_fn, coproduct_impl, forest_coproduct_impl)
 
-    return _as_basis_aware_map(conv)
+    return as_basis_aware_map(conv)
 
 
 def map_power(f: Map, exponent: int) -> Map:
@@ -600,15 +606,15 @@ def map_power(f: Map, exponent: int) -> Map:
         print(f_sq(PlanarTree([[]])))
     """
     if not isinstance(f, Map):
-        raise TypeError("f must be a Map, not " + str(type(f)))
+        raise TypeError(f"f must be a Map, not {type(f)}")
     if not isinstance(exponent, int):
-        raise TypeError("exponent must be an int, not " + str(type(exponent)))
+        raise TypeError(f"exponent must be an int, not {type(exponent)}")
 
-    f_fn = _basis_aware_func(f)
+    f_fn = basis_aware_func(f)
 
-    def pow_fn(x):
+    def pow_fn(x: Any) -> Any:
         return mkw_convolution_power(
             x, f_fn, exponent, coproduct_impl, forest_coproduct_impl, _counit_basis, _safe_antipode
         )
 
-    return _as_basis_aware_map(pow_fn)
+    return as_basis_aware_map(pow_fn)

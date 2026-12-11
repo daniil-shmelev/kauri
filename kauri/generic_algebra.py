@@ -30,18 +30,22 @@ Two forest-extension conventions coexist here:
   associative iterated convolution on the MKW Hopf algebra.
 """
 
+from __future__ import annotations
+
 import math
+from collections.abc import Callable
 from fractions import Fraction
+from typing import Any
 
-from ._protocols import ForestLike, ForestSumLike
+from ._protocols import ForestLike, ForestSumLike, TreeLike
 
 
-def sign_factor(t) -> int:
+def sign_factor(t: TreeLike | ForestLike) -> int:
     """Return the scalar sign ``(-1)^|t|``."""
     return 1 if t.nodes() % 2 == 0 else -1
 
 
-def forest_apply(f, func):
+def forest_apply(f: ForestLike, func: Callable[[Any], Any]) -> Any:
     """Apply a function ``func`` multiplicatively to a forest ``f``."""
     it = iter(f.tree_list)
     out = func(next(it))
@@ -53,7 +57,7 @@ def forest_apply(f, func):
     return out
 
 
-def anti_forest_apply(f, func):
+def anti_forest_apply(f: ForestLike, func: Callable[[Any], Any]) -> Any:
     """Apply ``func`` to each tree in forest ``f`` in reversed order (anti-homomorphism).
 
     Computes ``S(t1 * t2 * ... * tk) = S(tk) * ... * S(t2) * S(t1)``.
@@ -67,7 +71,7 @@ def anti_forest_apply(f, func):
     return out
 
 
-def forest_sum_apply(fs, func):
+def forest_sum_apply(fs: ForestSumLike, func: Callable[[Any], Any]) -> Any:
     """Apply a function ``func`` linearly and multiplicatively to a forest sum ``fs``."""
     out = 0
     for c, f in fs.term_list:
@@ -82,7 +86,7 @@ def forest_sum_apply(fs, func):
     return out
 
 
-def anti_forest_sum_apply(fs, func):
+def anti_forest_sum_apply(fs: ForestSumLike, func: Callable[[Any], Any]) -> Any:
     """Same as :func:`forest_sum_apply` but with reversed tree order (anti-homomorphism)."""
     out = 0
     for c, f in fs.term_list:
@@ -97,7 +101,7 @@ def anti_forest_sum_apply(fs, func):
     return out
 
 
-def apply_map(t, func, anti=False):
+def apply_map(t: Any, func: Callable[[Any], Any], anti: bool = False) -> Any:
     """Apply ``func`` as a linear multiplicative map to a Tree, Forest, or ForestSum."""
     if isinstance(t, ForestLike):
         return anti_forest_apply(t, func) if anti else forest_apply(t, func)
@@ -106,7 +110,7 @@ def apply_map(t, func, anti=False):
     return func(t)
 
 
-def mkw_apply(x, char_fn):
+def mkw_apply(x: Any, char_fn: Callable[[Any], Any]) -> Any:
     """Evaluate an MKW-character function ``char_fn`` on an arbitrary MKW
     basis element ``x`` (Tree / PlanarTree / OrderedForest / ForestSum).
 
@@ -126,7 +130,13 @@ def mkw_apply(x, char_fn):
     return char_fn(x)
 
 
-def mkw_convolution_func(x, f_fn, g_fn, tree_coproduct, forest_coproduct):
+def mkw_convolution_func(
+    x: Any,
+    f_fn: Callable[[Any], Any],
+    g_fn: Callable[[Any], Any],
+    tree_coproduct: Callable[[Any], Any],
+    forest_coproduct: Callable[[Any], Any],
+) -> Any:
     """Evaluate ``(f * g)(x)`` on an MKW basis element using the paper's
     coproduct.  ``f_fn``, ``g_fn`` are basis-aware character functions
     (callable on trees AND forests, following the :func:`mkw_apply`
@@ -168,8 +178,14 @@ def mkw_convolution_func(x, f_fn, g_fn, tree_coproduct, forest_coproduct):
 
 
 def mkw_convolution_power(
-    x, f_fn, exponent, tree_coproduct, forest_coproduct, counit_fn, antipode_fn
-):
+    x: Any,
+    f_fn: Callable[[Any], Any],
+    exponent: int,
+    tree_coproduct: Callable[[Any], Any],
+    forest_coproduct: Callable[[Any], Any],
+    counit_fn: Callable[[Any], Any],
+    antipode_fn: Callable[[Any], Any],
+) -> Any:
     """MKW convolution power ``f^n`` evaluated at ``x`` (tree or forest).
 
     ``exponent == 0`` returns the counit.  Positive exponents are computed
@@ -201,7 +217,7 @@ def mkw_convolution_power(
     return mkw_convolution_func(x, f_fn, rec_fn, tree_coproduct, forest_coproduct)
 
 
-def mkw_shuffle_symmetric_value(x, tree_fn):
+def mkw_shuffle_symmetric_value(x: Any, tree_fn: Callable[[Any], Any]) -> Any:
     """The shuffle-symmetric extension of a tree-only function to an
     ordered forest: ``alpha((t_1, ..., t_k)) = prod alpha(t_i) / k!``.
 
@@ -236,7 +252,7 @@ def mkw_shuffle_symmetric_value(x, tree_fn):
     return tree_fn(x)
 
 
-def mkw_base_char_func(tree_fn):
+def mkw_base_char_func(tree_fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
     """Wrap a tree-only scalar function as a basis-aware character for
     the MKW Hopf algebra, with shuffle-symmetric extension to ordered
     forests.  The returned callable accepts any MKW basis element (tree
@@ -254,7 +270,15 @@ def _default_mul(a, b):
     return a * b
 
 
-def func_product(t, func1, func2, coproduct, singleton_reduce=False, product=None, anti1=False):
+def func_product(
+    t: Any,
+    func1: Callable[[Any], Any],
+    func2: Callable[[Any], Any],
+    coproduct: Callable[[Any], Any],
+    singleton_reduce: bool = False,
+    product: Callable[[Any, Any], Any] | None = None,
+    anti1: bool = False,
+) -> Any:
     r"""Compute the convolution product ``\mu \circ (func1 \otimes func2) \circ \Delta(t)``.
 
     :param singleton_reduce: If True, apply ``singleton_reduced()`` to the result
@@ -285,16 +309,16 @@ def func_product(t, func1, func2, coproduct, singleton_reduce=False, product=Non
 
 
 def func_power(
-    t,
-    func,
-    exponent,
-    coproduct,
-    counit,
-    antipode,
-    singleton_reduce=False,
-    product=None,
-    anti1=False,
-):
+    t: Any,
+    func: Callable[[Any], Any],
+    exponent: int,
+    coproduct: Callable[[Any], Any],
+    counit: Callable[[Any], Any],
+    antipode: Callable[[Any], Any],
+    singleton_reduce: bool = False,
+    product: Callable[[Any, Any], Any] | None = None,
+    anti1: bool = False,
+) -> Any:
     r"""Compute the convolution power of ``func``, with ``f^{-1} = f \circ antipode``."""
 
     if exponent == 0:

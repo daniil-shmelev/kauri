@@ -36,6 +36,8 @@ every stage is assumed to use a single exponential applied to
 across stages, see :class:`~kauri.cf.ReusedStageCFMethod`.
 """
 
+from __future__ import annotations
+
 from fractions import Fraction as _F
 
 from .cf import CFMethod

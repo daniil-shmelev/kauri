@@ -17,20 +17,30 @@
 The BCK Hopf algebra module
 """
 
+from __future__ import annotations
+
 from functools import cache
 
 from ..generic_algebra import forest_apply
 from ..maps import Map
-from ..trees import EMPTY_FOREST, EMPTY_FOREST_SUM, EMPTY_TREE, PlanarTree, TensorProductSum, Tree
+from ..trees import (
+    EMPTY_FOREST,
+    EMPTY_FOREST_SUM,
+    EMPTY_TREE,
+    ForestSum,
+    PlanarTree,
+    TensorProductSum,
+    Tree,
+)
 
 
-def counit_impl(t):
-    # Return 1 if t is the empty tree, otherwise 0
+def counit_impl(t: Tree) -> int:
+    """Return 1 if ``t`` is the empty tree, otherwise 0."""
     return 1 if t.list_repr is None else 0
 
 
 @cache
-def antipode_impl(t):
+def antipode_impl(t: Tree) -> ForestSum:
     if t.list_repr is None:
         return EMPTY_FOREST_SUM  # Antipode of empty tree is the empty tree
     cp = coproduct_impl(t)
@@ -45,7 +55,7 @@ def antipode_impl(t):
 
 
 @cache
-def coproduct_impl(t):
+def coproduct_impl(t: Tree) -> TensorProductSum:
     if not isinstance(t, Tree):
         hint = (
             " Use nck.coproduct for planar trees, or "
@@ -53,7 +63,7 @@ def coproduct_impl(t):
             if isinstance(t, PlanarTree)
             else ""
         )
-        raise TypeError("BCK coproduct expects a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"BCK coproduct expects a Tree, not {type(t)}.{hint}")
     # This follows the recursive definition of https://arxiv.org/pdf/hep-th/9808042
     # using B_- and B_+
     if t == Tree(None):
@@ -93,10 +103,10 @@ The counit :math:`\\varepsilon_{BCK}` of the BCK Hopf algebra.
 """
 
 
-def _safe_antipode(t):
+def _safe_antipode(t: Tree) -> ForestSum:
     if not isinstance(t, Tree):
         hint = " For planar trees, use nck.antipode instead." if isinstance(t, PlanarTree) else ""
-        raise TypeError("Argument to bck.antipode must be a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"Argument to bck.antipode must be a Tree, not {type(t)}.{hint}")
     return antipode_impl(t)
 
 
@@ -132,9 +142,7 @@ def coproduct(t: Tree) -> TensorProductSum:
     """
     if not isinstance(t, Tree):
         hint = " For planar trees, use nck.coproduct instead." if isinstance(t, PlanarTree) else ""
-        raise TypeError(
-            "Argument to bck.coproduct must be a Tree, not " + str(type(t)) + "." + hint
-        )
+        raise TypeError(f"Argument to bck.coproduct must be a Tree, not {type(t)}.{hint}")
     return coproduct_impl(t)
 
 
@@ -164,10 +172,7 @@ def map_product(f: Map, g: Map) -> Map:
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
         raise TypeError(
-            "Arguments in bck.map_product must be of type Map, not "
-            + str(type(f))
-            + " and "
-            + str(type(g))
+            f"Arguments in bck.map_product must be of type Map, not {type(f)} and {type(g)}"
         )
     return f * g
 
@@ -199,7 +204,7 @@ def map_power(f: Map, exponent: int) -> Map:
         print(S(Tree([[]])))
     """
     if not isinstance(f, Map):
-        raise TypeError("f must be a Map, not " + str(type(f)))
+        raise TypeError(f"f must be a Map, not {type(f)}")
     if not isinstance(exponent, int):
-        raise TypeError("exponent must be an int, not " + str(type(exponent)))
+        raise TypeError(f"exponent must be an int, not {type(exponent)}")
     return f**exponent

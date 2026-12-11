@@ -17,8 +17,10 @@
 SVG rendering for Tree, Forest, ForestSum and TensorProductSum objects.
 """
 
+from __future__ import annotations
+
 import warnings
-from typing import Union
+from typing import Any
 
 from .trees import (
     Forest,
@@ -120,14 +122,14 @@ def _layout_tree(level_seq, color_seq, x_center, y_base, scale):
 
     # Position branches left-to-right centred on x_center
     pos = x_center - total_width / 2
-    for i in range(len(branch_items)):
-        offset_x = pos + branch_widths[i] / 2
-        items.extend(_shift_items_x(branch_items[i], offset_x))
+    for b_items, b_width in zip(branch_items, branch_widths):
+        offset_x = pos + b_width / 2
+        items.extend(_shift_items_x(b_items, offset_x))
         # Edge from root to branch root (branch root is always at local
         # (0, y_base+level_sp), shifted by offset_x)
-        if branch_items[i]:
+        if b_items:
             items.append(("edge", x_center, y_base, offset_x, y_base + level_sp))
-        pos += branch_widths[i] + gap
+        pos += b_width + gap
 
     # Add root node
     items.append(("node", x_center, y_base, color_seq[0]))
@@ -393,16 +395,16 @@ def _layout_single(obj, scale, rationalise):
         try:
             return _layout_single(str(obj), scale, rationalise)
         except Exception as exc:
-            raise TypeError("Cannot display object of type " + str(type(obj))) from exc
+            raise TypeError(f"Cannot display object of type {type(obj)}") from exc
 
 
-def _to_svg(*objects, scale=1.0, rationalise=False):
+def _to_svg(*objects: Any, scale: float = 1.0, rationalise: bool = False) -> str:
     """Generate an SVG string for one or more tree-algebra objects.
 
     Multiple arguments are laid out side by side with extra spacing.
     """
     if scale <= 0:
-        raise ValueError("scale must be positive, got " + str(scale))
+        raise ValueError(f"scale must be positive, got {scale}")
 
     if len(objects) == 1:
         items, w, h = _layout_single(objects[0], scale, rationalise)
@@ -441,13 +443,17 @@ def _in_jupyter():
 
 
 def display(
-    *objects: Union[
-        Tree, Forest, ForestSum, TensorProductSum, PlanarTree, NoncommutativeForest, str
-    ],
+    *objects: Tree
+    | Forest
+    | ForestSum
+    | TensorProductSum
+    | PlanarTree
+    | NoncommutativeForest
+    | str,
     scale: float = 1.0,
-    fig_size: tuple = None,
-    file_name: str = None,
-    use_plt: bool = None,
+    fig_size: tuple | None = None,
+    file_name: str | None = None,
+    use_plt: bool | None = None,
     rationalise: bool = False,
 ) -> None:
     """
@@ -470,12 +476,7 @@ def display(
         raise TypeError("display() requires at least one argument.")
 
     for obj in objects:
-        if isinstance(obj, (str, int, float)):
-            continue
         if not isinstance(obj, _TREE_TYPES):
-            # Allow anything with a __str__ method (e.g. sympy expressions)
-            if not hasattr(obj, "__str__"):
-                raise TypeError("Cannot display object of type " + str(type(obj)))
             continue
         if isinstance(obj, ForestSum) and len(obj.term_list) == 0:
             continue

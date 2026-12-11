@@ -17,23 +17,27 @@
 The Grossman-Larson Hopf algebra module
 """
 
+from __future__ import annotations
+
 from collections import defaultdict
 from functools import cache
 from itertools import product as iter_product
+from typing import Any
 
-from ..generic_algebra import func_power, func_product
-from ..maps import Map
-from ..trees import (
-    ZERO_FOREST_SUM,
-    ForestSum,
-    PlanarTree,
-    TensorProductSum,
-    Tree,
-    _is_scalar,
+from .._gl_common import (
+    gl_antipode_step,
+    gl_coproduct_impl,
+    gl_counit_impl,
+    gl_map_power,
+    gl_map_product,
+    gl_product_dispatch,
+    gl_product_linear,
 )
+from ..maps import Map
+from ..trees import ForestSum, PlanarTree, TensorProductSum, Tree, _is_scalar
 
 
-def _gl_combine(a, b):
+def _gl_combine(a: Any, b: Any) -> Any:
     """GL product that falls back to scalar multiplication for scalar arguments."""
     if _is_scalar(a) or _is_scalar(b):
         return a * b
@@ -45,7 +49,9 @@ def _gl_combine(a, b):
 # ---------------------------------------------------------------------------
 
 
-def _graft_helper(s_repr, vertex_branches, current_idx):
+def _graft_helper(
+    s_repr: tuple, vertex_branches: dict[int, list[tuple]], current_idx: int
+) -> tuple[tuple, int]:
     """Recursively graft branches at specified vertices of s.
 
     Vertices are numbered in pre-order (root = ``current_idx``).
@@ -74,7 +80,7 @@ def _graft_helper(s_repr, vertex_branches, current_idx):
     return all_children + (root_color,), next_idx
 
 
-def _gl_product_trees(s, t):
+def _gl_product_trees(s: Tree, t: Tree) -> list[Tree]:
     """Compute GL grafting product s · t for two Trees.
 
     Returns a list of Trees (with repetitions corresponding to
@@ -87,7 +93,7 @@ def _gl_product_trees(s, t):
 
     results = []
     for assignment in iter_product(range(n), repeat=k):
-        vb = defaultdict(list)
+        vb: dict[int, list[tuple]] = defaultdict(list)
         for i, v in enumerate(assignment):
             vb[v].append(branch_reprs[i])
         result_repr, _ = _graft_helper(s.list_repr, vb, 0)
@@ -96,136 +102,26 @@ def _gl_product_trees(s, t):
     return results
 
 
-def _gl_product_linear(s_forestsum, t):
+def _gl_product_linear(s_forestsum: ForestSum, t: Tree) -> ForestSum:
     """Extend the GL product linearly: ForestSum ·_GL Tree -> ForestSum."""
-    terms = []
-    for c, f in s_forestsum.term_list:
-        s = f.tree_list[0]
-        if s.list_repr is None:
-            continue
-        result_trees = _gl_product_trees(s, t)
-        for tree in result_trees:
-            terms.append((c, tree))
-    if not terms:
-        return ZERO_FOREST_SUM
-    return ForestSum(tuple(terms)).simplify()
+    return gl_product_linear(s_forestsum, t, _gl_product_trees)
 
 
 # ---------------------------------------------------------------------------
-# Counit
+# Counit, coproduct, antipode
 # ---------------------------------------------------------------------------
 
-
-def counit_impl(t):
-    # Return 1 if t is the single-vertex tree, otherwise 0
-    if t.list_repr is None:
-        return 0
-    return 1 if len(t.list_repr) == 1 else 0
-
-
-# ---------------------------------------------------------------------------
-# Coproduct
-# ---------------------------------------------------------------------------
+counit_impl = gl_counit_impl
 
 
 @cache
-def coproduct_impl(t):
-    if not isinstance(t, Tree):
-        raise TypeError(
-            f"Argument to gl.coproduct must be a Tree, not {type(t).__name__}. "
-            "For planar trees, use pgl.coproduct instead."
-        )
-    if t.list_repr is None:
-        raise TypeError("GL coproduct is not defined for the empty tree")
-    # GL coproduct: enumerate all 2^k subsets of children of the root.
-    # For t with children c_1, ..., c_k and root color r:
-    #   Delta(t) = sum_{S subset {1..k}} B+(c_i : i in S) tensor B+(c_j : j not in S)
-    root_color = t.list_repr[-1]
-    children = t.list_repr[:-1]
-    k = len(children)
-
-    terms = []
-    for mask in iter_product([0, 1], repeat=k):
-        left_children = tuple(children[i] for i in range(k) if mask[i] == 1)
-        right_children = tuple(children[i] for i in range(k) if mask[i] == 0)
-        left_tree = Tree(left_children + (root_color,))
-        right_tree = Tree(right_children + (root_color,))
-        terms.append((1, left_tree.as_forest(), right_tree.as_forest()))
-
-    return TensorProductSum(tuple(terms)).simplify()
-
-
-# ---------------------------------------------------------------------------
-# Antipode
-# ---------------------------------------------------------------------------
+def coproduct_impl(t: Tree) -> TensorProductSum:
+    return gl_coproduct_impl(t, Tree, "GL", PlanarTree, "pgl")
 
 
 @cache
-def antipode_impl(t):
-    # Handle empty tree (not part of GL, but needed for Map infrastructure)
-    if t.list_repr is None:
-        return Tree([]).as_forest_sum()
-
-    # S(bullet) = bullet
-    if len(t.list_repr) == 1:
-        return t.as_forest_sum()
-
-    # Recursive: S(t) = -t - sum_{proper} S(left) .GL right
-    cp = coproduct_impl(t)
-    out = -t.as_forest_sum()
-    for c, left_forest, right_forest in cp:
-        left = left_forest.tree_list[0]
-        right = right_forest.tree_list[0]
-
-        # Skip the two trivial terms: t tensor bullet and bullet tensor t
-        if left.equals(t) or right.equals(t):
-            continue
-
-        s_left = antipode_impl(left)  # ForestSum of tree terms
-        gl_prod = _gl_product_linear(s_left, right)
-        out = out - c * gl_prod
-
-    return out.simplify()
-
-
-# ---------------------------------------------------------------------------
-# Convolution inverse (GL-specific)
-# ---------------------------------------------------------------------------
-
-
-def _gl_conv_inverse(func):
-    """Return a function that evaluates the GL convolution inverse of func.
-
-    Only works for scalar-valued maps (characters).
-    """
-    memo = {}
-    bullet = Tree([])
-
-    def inv(t):
-        if t.list_repr is None:
-            return func(t)
-        key = t.sorted_list_repr()
-        if key in memo:
-            return memo[key]
-
-        if len(t.list_repr) == 1:
-            result = 1 / func(t)
-        else:
-            cp = coproduct_impl(t)
-            inv_bullet = inv(bullet)
-            result = 0
-            for c, lf, rf in cp:
-                right = rf.tree_list[0]
-                if right.equals(t):
-                    continue
-                left = lf.tree_list[0]
-                result += c * func(left) * inv(right)
-            result = -inv_bullet * result
-
-        memo[key] = result
-        return result
-
-    return inv
+def antipode_impl(t: Tree) -> ForestSum:
+    return gl_antipode_step(t, Tree, coproduct_impl, antipode_impl, _gl_product_linear)
 
 
 # ---------------------------------------------------------------------------
@@ -247,10 +143,10 @@ The counit :math:`\\varepsilon_{GL}` of the Grossman-Larson Hopf algebra.
 """
 
 
-def _safe_antipode(t):
+def _safe_antipode(t: Any) -> ForestSum:
     if not isinstance(t, Tree):
         hint = " For planar trees, use pgl.antipode instead." if isinstance(t, PlanarTree) else ""
-        raise TypeError("Argument to gl.antipode must be a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"Argument to gl.antipode must be a Tree, not {type(t)}.{hint}")
     return antipode_impl(t)
 
 
@@ -293,13 +189,13 @@ def coproduct(t: Tree) -> TensorProductSum:
     """
     if not isinstance(t, Tree):
         hint = " For planar trees, use pgl.coproduct instead." if isinstance(t, PlanarTree) else ""
-        raise TypeError("Argument to gl.coproduct must be a Tree, not " + str(type(t)) + "." + hint)
+        raise TypeError(f"Argument to gl.coproduct must be a Tree, not {type(t)}.{hint}")
     if t.list_repr is None:
         raise TypeError("GL coproduct is not defined for the empty tree")
     return coproduct_impl(t)
 
 
-def product(s, t):
+def product(s: Tree | ForestSum, t: Tree | ForestSum) -> ForestSum:
     """
     The Grossman-Larson grafting product.
 
@@ -325,35 +221,7 @@ def product(s, t):
 
         kr.display(gl.product(Tree([[]]), Tree([[]])))
     """
-    if isinstance(s, Tree):
-        if s.list_repr is None:
-            raise TypeError("GL product is not defined for the empty tree")
-        s = s.as_forest_sum()
-    if isinstance(t, Tree):
-        if t.list_repr is None:
-            raise TypeError("GL product is not defined for the empty tree")
-        t = t.as_forest_sum()
-    if isinstance(s, ForestSum) and isinstance(t, ForestSum):
-        result = ZERO_FOREST_SUM
-        for c, f in t.term_list:
-            tree = f.tree_list[0]
-            if tree.list_repr is None:
-                continue
-            result = result + c * _gl_product_linear(s, tree)
-        return result.simplify()
-    hint = (
-        " For planar trees, use pgl.product instead."
-        if isinstance(s, PlanarTree) or isinstance(t, PlanarTree)
-        else ""
-    )
-    raise TypeError(
-        "GL product expects Tree or ForestSum arguments, got ("
-        + str(type(s))
-        + ", "
-        + str(type(t))
-        + ")."
-        + hint
-    )
+    return gl_product_dispatch(s, t, Tree, PlanarTree, _gl_product_linear, "GL", "pgl")
 
 
 def map_product(f: Map, g: Map) -> Map:
@@ -379,18 +247,7 @@ def map_product(f: Map, g: Map) -> Map:
         g = gl.map_product(f, f)
         print(g(Tree([[]])))
     """
-    if not (isinstance(f, Map) and isinstance(g, Map)):
-        raise TypeError(
-            "Arguments in gl.map_product must be of type Map, not "
-            + str(type(f))
-            + " and "
-            + str(type(g))
-        )
-    return Map(
-        lambda t: func_product(
-            t, f.func, g.func, coproduct_impl, singleton_reduce=True, product=_gl_combine
-        )
-    )
+    return gl_map_product(f, g, "gl", coproduct_impl, _gl_combine)
 
 
 def map_power(f: Map, exponent: int) -> Map:
@@ -415,40 +272,14 @@ def map_power(f: Map, exponent: int) -> Map:
         f_sq = gl.map_power(f, 2)
         print(f_sq(Tree([[]])))
     """
-    if not isinstance(f, Map):
-        raise TypeError("f must be a Map, not " + str(type(f)))
-    if not isinstance(exponent, int):
-        raise TypeError("exponent must be an int, not " + str(type(exponent)))
-    if exponent >= 0:
-        return Map(
-            lambda t: func_power(
-                t,
-                f.func,
-                exponent,
-                coproduct_impl,
-                counit_impl,
-                antipode_impl,
-                singleton_reduce=True,
-                product=_gl_combine,
-            )
-        )
-    test_val = f.func(Tree([]))
-    if not _is_scalar(test_val):
-        raise TypeError(
-            "gl.map_power with negative exponent requires a scalar-valued map. "
-            "Got " + str(type(test_val)) + " for the single-vertex tree. "
-            "For tree-valued maps, use bck.map_power instead."
-        )
-    f_inv = _gl_conv_inverse(f.func)
-    return Map(
-        lambda t: func_power(
-            t,
-            f_inv,
-            -exponent,
-            coproduct_impl,
-            counit_impl,
-            antipode_impl,
-            singleton_reduce=True,
-            product=_gl_combine,
-        )
+    return gl_map_power(
+        f,
+        exponent,
+        "gl",
+        Tree([]),
+        coproduct_impl,
+        counit_impl,
+        antipode_impl,
+        _gl_combine,
+        "bck",
     )

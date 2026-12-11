@@ -104,18 +104,15 @@ def _check_f_y(f, y):
     # Checks that f and y are correctly specified
 
     if not isinstance(y, sp.Matrix):
-        raise TypeError("y must be of type sympy.Matrix, not " + str(type(y)))
+        raise TypeError(f"y must be of type sympy.Matrix, not {type(y)}")
     if not isinstance(f, sp.Matrix):
-        raise TypeError("The vector field f must be of type sympy.Matrix, not " + str(type(f)))
+        raise TypeError(f"The vector field f must be of type sympy.Matrix, not {type(f)}")
 
     # Make sure f, y are vectors of the same dimensions
     if not (f.shape[1] == 1 and y.shape[1] == 1 and f.shape[0] == y.shape[0]):
         raise ValueError(
-            """f, y must be column vectors, both of shape (d, 1) for some d.
-            Instead, got f of shape """
-            + str(f.shape)
-            + " and y of shape "
-            + str(y.shape)
+            "f, y must be column vectors, both of shape (d, 1) for some d. "
+            f"Instead, got f of shape {f.shape} and y of shape {y.shape}"
         )
 
     # Make sure f is in terms of y and nothing else
@@ -200,7 +197,7 @@ def elementary_differential(tree: Tree, f: sp.Matrix, y: sp.Matrix) -> sp.Matrix
     """
     _require_sympy()
     if not isinstance(tree, Tree):
-        raise TypeError("The argument 'tree' must be of type Tree, not " + str(type(tree)))
+        raise TypeError(f"The argument 'tree' must be of type Tree, not {type(tree)}")
     if tree.colors() > 1:
         raise ValueError("Tree passed to elementary differential must be unlabelled.")
 
@@ -247,12 +244,12 @@ class BSeries:
         print(bs([1], 0.1)) # Evaluate the B-Series at y = [1], h = 0.1
     """
 
-    def __init__(self, y, f, weights: Map, order: int):
+    def __init__(self, y: sp.Matrix, f: sp.Matrix, weights: Map, order: int) -> None:
         _require_sympy()
         if not isinstance(weights, Map):
-            raise TypeError("weights must be a Map, not " + str(type(weights)))
+            raise TypeError(f"weights must be a Map, not {type(weights)}")
         if not isinstance(order, int):
-            raise TypeError("order must be an int, not " + str(type(order)))
+            raise TypeError(f"order must be an int, not {type(order)}")
         if order < 0:
             raise ValueError("order cannot be negative")
 
@@ -289,16 +286,13 @@ class BSeries:
 
         """
         if not isinstance(y, list):
-            raise ValueError("y must be a list, not " + str(type(y)))
+            raise TypeError(f"y must be a list, not {type(y)}")
         if len(y) != self.dim:
             raise ValueError(
-                "List of values for y is of incorrect length. Expected "
-                + str(self.dim)
-                + " got "
-                + str(len(y))
+                f"List of values for y is of incorrect length. Expected {self.dim}, got {len(y)}"
             )
         if not _is_scalar(h):
-            raise ValueError("h must be a numeric scalar, not " + str(type(h)))
+            raise TypeError(f"h must be a numeric scalar, not {type(h)}")
 
         out = self.symbolic_expr.subs(self.h, h)
         for i in range(self.dim):
@@ -313,5 +307,5 @@ class BSeries:
         """
         return self.symbolic_expr
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr(self.symbolic_expr)

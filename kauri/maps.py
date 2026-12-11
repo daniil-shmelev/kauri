@@ -19,7 +19,10 @@ and allows for their manipulation with respect to different Hopf algebras. In pa
 covers characters on the Hopf algebra, as well as more complicated maps.
 """
 
-from typing import Callable, Union
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
 
 from ._protocols import ForestLike, ForestSumLike, TreeLike
 from .generic_algebra import apply_map, func_power, func_product, mkw_apply
@@ -72,14 +75,14 @@ class Map:
 
     def __init__(
         self,
-        func: Callable[[Tree], Union[int, float, Tree, Forest, ForestSum]],
+        func: Callable[[Any], Any],
         anti: bool = False,
         extension: str = "concat",
-    ):
+    ) -> None:
         if not callable(func):
             raise TypeError("func parameter must be callable")
         if extension not in ("concat", "shuffle"):
-            raise ValueError("extension must be 'concat' or 'shuffle', not " + repr(extension))
+            raise ValueError(f"extension must be 'concat' or 'shuffle', not {extension!r}")
         if extension == "shuffle" and anti:
             raise ValueError(
                 "anti=True is only meaningful with extension='concat' "
@@ -88,11 +91,9 @@ class Map:
         self.func = func
         self.anti = anti
         self.extension = extension
-        self._cache = {}
+        self._cache: dict[Any, Any] = {}
 
-    def __call__(
-        self, t: Union[Tree, Forest, ForestSum]
-    ) -> Union[int, float, Tree, Forest, ForestSum]:
+    def __call__(self, t: TreeLike | ForestLike | ForestSumLike) -> Any:
         """Applies the map to a tree, forest, or forest sum (extends linearly
         using the forest-extension convention set at construction)."""
         if isinstance(t, TensorProductSum):
@@ -101,9 +102,7 @@ class Map:
                 "Apply the map to each tensor factor separately."
             )
         if not isinstance(t, (TreeLike, ForestLike, ForestSumLike)):
-            raise TypeError(
-                "Argument to Map must be Tree, Forest or ForestSum, not " + str(type(t))
-            )
+            raise TypeError(f"Argument to Map must be Tree, Forest or ForestSum, not {type(t)}")
         try:
             return self._cache[t]
         except KeyError:
@@ -116,7 +115,7 @@ class Map:
             self._cache[t] = result
             return result
 
-    def __pow__(self, exponent: int) -> "Map":
+    def __pow__(self, exponent: int) -> Map:
         """
         Returns the power of the map in the BCK Hopf algebra, where the product
         of functions is defined by
@@ -142,9 +141,7 @@ class Map:
         """
         if not isinstance(exponent, int):
             raise TypeError(
-                "Error in BCK power: exponent must be an integer, got "
-                + str(type(exponent))
-                + " instead"
+                f"Error in BCK power: exponent must be an integer, got {type(exponent)} instead"
             )
 
         from .bck.bck import antipode_impl as bck_antipode
@@ -155,7 +152,7 @@ class Map:
             lambda x: func_power(x, self.func, exponent, bck_coproduct, bck_counit, bck_antipode)
         )
 
-    def __imul__(self, other: Union[int, float, "Map"]):
+    def __imul__(self, other: int | float | Map) -> Map:
         func_ = self.func
         if _is_scalar(other):
             self.func = lambda x: other * func_(x)
@@ -165,12 +162,12 @@ class Map:
             self.func = lambda x: func_product(x, func_, other.func, bck_coproduct)
         else:
             raise TypeError(
-                "Error in BCK product: Cannot multiply Map by object of type " + str(type(other))
+                f"Error in BCK product: Cannot multiply Map by object of type {type(other)}"
             )
         self._cache.clear()
         return self
 
-    def __ixor__(self, other):
+    def __ixor__(self, other: int | float | Map) -> Map:
         func_ = self.func
         if _is_scalar(other):
             self.func = lambda x: other * func_(x)
@@ -191,12 +188,12 @@ class Map:
             self.func = f_
         else:
             raise TypeError(
-                "Error in CEM product: Cannot multiply Map by object of type " + str(type(other))
+                f"Error in CEM product: Cannot multiply Map by object of type {type(other)}"
             )
         self._cache.clear()
         return self
 
-    def __mul__(self, other: Union["Map", int, float]) -> "Map":
+    def __mul__(self, other: Map | int | float) -> Map:
         """
         Returns the product of maps in the BCK Hopf algebra, defined by
 
@@ -221,7 +218,7 @@ class Map:
         temp *= other
         return temp
 
-    def __xor__(self, other: Union["Map", int, float]) -> "Map":
+    def __xor__(self, other: Map | int | float) -> Map:
         """
         Returns the product of maps in the CEM Hopf algebra, defined by
 
@@ -246,18 +243,18 @@ class Map:
         temp ^= other
         return temp
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: int | float | Map) -> Map:
         func_ = self.func
         if _is_scalar(other):
             self.func = lambda x: func_(x) + other
         elif isinstance(other, Map):
             self.func = lambda x: func_(x) + other.func(x)
         else:
-            raise TypeError("Cannot add Map and object of type " + str(type(other)))
+            raise TypeError(f"Cannot add Map and object of type {type(other)}")
         self._cache.clear()
         return self
 
-    def __add__(self, other: "Map") -> "Map":
+    def __add__(self, other: Map | int | float) -> Map:
         """
         Returns the pointwise sum of two maps, given by
 
@@ -279,27 +276,27 @@ class Map:
         temp += other
         return temp
 
-    def __neg__(self):
+    def __neg__(self) -> Map:
         return Map(lambda x: -self.func(x), anti=self.anti, extension=self.extension)
 
-    def __isub__(self, other):
+    def __isub__(self, other: int | float | Map) -> Map:
         self.__iadd__(-other)
         return self
 
-    def __sub__(self, other):
+    def __sub__(self, other: int | float | Map) -> Map:
         """Returns the pointwise difference of two maps: ``(f - g)(t) = f(t) - g(t)``."""
         temp = Map(self.func, anti=self.anti, extension=self.extension)
         temp -= other
         return temp
 
-    def __rsub__(self, other):
+    def __rsub__(self, other: int | float | Map) -> Map:
         return (-self) + other
 
     __rmul__ = __mul__
     __rxor__ = __xor__
     __radd__ = __add__
 
-    def __and__(self, other: "Map") -> "Map":
+    def __and__(self, other: Map) -> Map:
         """
         Returns the composition of two maps, given by
 
@@ -320,7 +317,7 @@ class Map:
             kr.display(bck.antipode(bck.antipode(t))) #Same as above
         """
         if not isinstance(other, Map):
-            raise TypeError("Cannot compose Map with object of type " + str(type(other)))
+            raise TypeError(f"Cannot compose Map with object of type {type(other)}")
 
         def _composed(x):
             inner = other(x)
@@ -329,7 +326,7 @@ class Map:
 
         return Map(_composed, extension=self.extension)
 
-    def modified_equation(self) -> "Map":
+    def modified_equation(self) -> Map:
         """
         Assuming the given map :math:`\\phi` corresponds to the elementary weights
         function of a B-series method, returns the map corresponding to the coefficients
@@ -353,7 +350,7 @@ class Map:
         """
         return self.log()
 
-    def preprocessed_integrator(self) -> "Map":
+    def preprocessed_integrator(self) -> Map:
         """
         Assuming the given map :math:`\\phi` corresponds to the elementary weights
         function of a B-series method, returns the map corresponding to the
@@ -378,7 +375,7 @@ class Map:
 
         return exact_weights ^ (self & Map(cem_antipode))
 
-    def exp(self) -> "Map":
+    def exp(self) -> Map:
         """
         Returns the exponential of the map, defined as
 
@@ -394,7 +391,7 @@ class Map:
         """
         return self ^ exact_weights
 
-    def log(self) -> "Map":
+    def log(self) -> Map:
         """
         Returns the logarithm of the map, defined as
 

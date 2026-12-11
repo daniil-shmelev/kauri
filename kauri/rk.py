@@ -20,8 +20,10 @@ Runge-Kutta Schemes
 from __future__ import annotations
 
 import copy
+import numbers
 import warnings
 from collections.abc import Callable
+from typing import Any
 
 try:
     import matplotlib.pyplot as plt
@@ -37,7 +39,12 @@ from .bck import counit
 from .generic_algebra import apply_map, sign_factor
 from .gentrees import planar_trees_of_order, trees_of_order
 from .maps import Map, sign
+from .nck.nck import map_product as nck_map_product
 from .trees import Forest, ForestSum, Tree, _is_scalar
+
+
+def _is_real_number(x: Any) -> bool:
+    return isinstance(x, numbers.Real) and not isinstance(x, bool)
 
 
 def _require_full():
@@ -95,13 +102,14 @@ def _elementary_symbolic(t_rep, a, b, s):
 
 def _rk_symbolic_weight(t, s, explicit=False, a_mask=None, b_mask=None):
     if a_mask is None:
-        a_mask = [[1 for _ in range(s)] for _ in range(s)]
-    if b_mask is None:
-        b_mask = [1 for _ in range(s)]
+        mask_a = [[1 for _ in range(s)] for _ in range(s)]
+    else:
+        mask_a = [list(row) for row in a_mask]
+    mask_b = [1 for _ in range(s)] if b_mask is None else list(b_mask)
     if explicit:
         for i in range(s):
             for j in range(i, s):
-                a_mask[i][j] = 0
+                mask_a[i][j] = 0
 
     a = sympy.Matrix(s, s, lambda i, j: sympy.symbols(f"a{i}{j}"))
     b = sympy.Matrix(1, s, lambda i, j: sympy.symbols(f"b{j}"))
@@ -109,11 +117,11 @@ def _rk_symbolic_weight(t, s, explicit=False, a_mask=None, b_mask=None):
     # Zero terms according to mask
     for i in range(s):
         for j in range(s):
-            if not a_mask[i][j]:
+            if not mask_a[i][j]:
                 a[i, j] = 0
 
     for i in range(s):
-        if not b_mask[i]:
+        if not mask_b[i]:
             b[i] = 0
 
     return _elementary_symbolic(t.list_repr, a, b, s)
@@ -123,8 +131,8 @@ def rk_symbolic_weight(
     t: Tree | Forest | ForestSum,
     s: int,
     explicit: bool = False,
-    a_mask: list = None,
-    b_mask: list = None,
+    a_mask: list | None = None,
+    b_mask: list | None = None,
     mathematica_code: bool = False,
     rationalise: bool = True,
 ) -> sympy.core.add.Add | str:
@@ -167,21 +175,21 @@ def rk_symbolic_weight(
     """
     if not isinstance(t, (int, float, TreeLike, ForestLike, ForestSumLike)):
         raise TypeError(
-            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not "
-            + str(type(t))
+            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, "
+            f"not {type(t)}"
         )
     if not isinstance(s, int):
-        raise TypeError("Number of stages s must be an int, not " + str(type(s)))
+        raise TypeError(f"Number of stages s must be an int, not {type(s)}")
     if not isinstance(explicit, bool):
-        raise TypeError("explicit must be a bool, not " + str(type(explicit)))
+        raise TypeError(f"explicit must be a bool, not {type(explicit)}")
     if not (isinstance(a_mask, list) or a_mask is None):
-        raise TypeError("a_mask must be a list, not " + str(type(a_mask)))
+        raise TypeError(f"a_mask must be a list, not {type(a_mask)}")
     if not (isinstance(b_mask, list) or b_mask is None):
-        raise TypeError("b_mask must be a list, not " + str(type(b_mask)))
+        raise TypeError(f"b_mask must be a list, not {type(b_mask)}")
     if not isinstance(mathematica_code, bool):
-        raise TypeError("mathematica_code must be a bool, not " + str(type(mathematica_code)))
+        raise TypeError(f"mathematica_code must be a bool, not {type(mathematica_code)}")
     if not isinstance(rationalise, bool):
-        raise TypeError("rationalise must be a bool, not " + str(type(rationalise)))
+        raise TypeError(f"rationalise must be a bool, not {type(rationalise)}")
 
     _require_full()
     t_ = t
@@ -202,8 +210,8 @@ def rk_order_cond(
     t: Tree | Forest | ForestSum,
     s: int,
     explicit: bool = False,
-    a_mask: list = None,
-    b_mask: list = None,
+    a_mask: list | None = None,
+    b_mask: list | None = None,
     mathematica_code: bool = False,
     rationalise: bool = True,
 ) -> sympy.core.add.Add | str:
@@ -247,8 +255,8 @@ def rk_order_cond(
     _require_full()
     if not isinstance(t, (int, float, TreeLike, ForestLike, ForestSumLike)):
         raise TypeError(
-            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not "
-            + str(type(t))
+            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, "
+            f"not {type(t)}"
         )
 
     return rk_symbolic_weight(
@@ -274,12 +282,12 @@ class RK:
     :param b: The Runge--Kutta parameter vector :math:`b`.
     """
 
-    def __init__(self, a, b, name=None):
+    def __init__(self, a: Any, b: Any, name: str | None = None) -> None:
         _valid_types = (list, np.ndarray) if np is not None else (list,)
         if not isinstance(a, _valid_types):
-            raise TypeError("a must be a list or array, not " + str(type(a)))
+            raise TypeError(f"a must be a list or array, not {type(a)}")
         if not isinstance(b, _valid_types):
-            raise TypeError("b must be a list or array, not " + str(type(b)))
+            raise TypeError(f"b must be a list or array, not {type(b)}")
 
         self.name = name
         self.s = len(b)
@@ -297,13 +305,9 @@ class RK:
         for i in range(self.s):
             self.deriv_dict[(i, None)] = 1
 
-    def __repr__(self):
-        out = "["
-        for i in range(self.s - 1):
-            out += repr(self.a[i]) + ",\n"
-        out += repr(self.a[-1]) + "]\n"
-        out += repr(self.b)
-        return out
+    def __repr__(self) -> str:
+        rows = ",\n".join(repr(row) for row in self.a)
+        return f"[{rows}]\n{self.b!r}"
 
     def _check_explicit(self):
         for i in range(self.s):
@@ -403,11 +407,11 @@ class RK:
         self,
         y0: list | np.ndarray,
         t0: float,
-        f: Callable[[float, float], list | np.ndarray],
+        f: Callable[[float, np.ndarray], list | np.ndarray],
         h: float,
         tol: float = 1e-10,
         max_iter: int = 100,
-    ) -> list | np.ndarray:
+    ) -> np.ndarray:
         """
         Runs one step of the Runge--Kutta method.
 
@@ -431,17 +435,17 @@ class RK:
 
         _require_full()
         if not isinstance(y0, (list, np.ndarray)):
-            raise TypeError("y0 must be a list or array, not " + str(type(y0)))
-        if not isinstance(t0, float):
-            raise TypeError("t0 must be a float, not " + str(type(t0)))
+            raise TypeError(f"y0 must be a list or array, not {type(y0)}")
+        if not _is_real_number(t0):
+            raise TypeError(f"t0 must be a real number, not {type(t0)}")
         if not callable(f):
             raise TypeError("f must be callable")
-        if not isinstance(h, float):
-            raise TypeError("h must be a float, not " + str(type(h)))
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
+        if not _is_real_number(h):
+            raise TypeError(f"h must be a real number, not {type(h)}")
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
         if not isinstance(max_iter, int):
-            raise TypeError("max_iter must be an int, not " + str(type(max_iter)))
+            raise TypeError(f"max_iter must be an int, not {type(max_iter)}")
 
         def f_(t_, y_):
             return np.array(f(t_, y_))
@@ -458,13 +462,13 @@ class RK:
         y0: list | np.ndarray,
         t0: float,
         t_end: float,
-        f: Callable[[float, float], list | np.ndarray],
+        f: Callable[[float, np.ndarray], list | np.ndarray],
         n: int,
         tol: float = 1e-10,
         max_iter: int = 100,
         plot: bool = False,
-        plot_dims: list | np.ndarray = None,
-        plot_kwargs: dict = None,
+        plot_dims: list | np.ndarray | None = None,
+        plot_kwargs: dict | None = None,
     ) -> tuple[list, list]:
         """
         Runs the Runge--Kutta method.
@@ -498,27 +502,27 @@ class RK:
         _require_full()
 
         if not isinstance(y0, (list, np.ndarray)):
-            raise TypeError("y0 must be a list or array, not " + str(type(y0)))
-        if not isinstance(t0, float):
-            raise TypeError("t0 must be a float, not " + str(type(t0)))
-        if not isinstance(t_end, float):
-            raise TypeError("t_end must be a float, not " + str(type(t_end)))
+            raise TypeError(f"y0 must be a list or array, not {type(y0)}")
+        if not _is_real_number(t0):
+            raise TypeError(f"t0 must be a real number, not {type(t0)}")
+        if not _is_real_number(t_end):
+            raise TypeError(f"t_end must be a real number, not {type(t_end)}")
         if not callable(f):
             raise TypeError("f must be callable")
         if not isinstance(n, int):
-            raise TypeError("n must be an int, not " + str(type(n)))
+            raise TypeError(f"n must be an int, not {type(n)}")
         if n <= 0:
-            raise ValueError("n must be a positive integer, got " + str(n))
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
+            raise ValueError(f"n must be a positive integer, got {n}")
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
         if not isinstance(max_iter, int):
-            raise TypeError("max_iter must be an int, not " + str(type(max_iter)))
+            raise TypeError(f"max_iter must be an int, not {type(max_iter)}")
         if not (isinstance(plot, bool) or plot is None):
-            raise TypeError("plot must be a bool, not " + str(type(plot)))
+            raise TypeError(f"plot must be a bool, not {type(plot)}")
         if not (isinstance(plot_dims, (list, np.ndarray)) or plot_dims is None):
-            raise TypeError("plot_dims must be a list or array, not " + str(type(plot_dims)))
+            raise TypeError(f"plot_dims must be a list or array, not {type(plot_dims)}")
         if not (isinstance(plot_kwargs, dict) or plot_kwargs is None):
-            raise TypeError("plot_kwargs must be a dict, not " + str(type(plot_kwargs)))
+            raise TypeError(f"plot_kwargs must be a dict, not {type(plot_kwargs)}")
 
         if plot_kwargs is None:
             plot_kwargs = {}
@@ -573,7 +577,7 @@ class RK:
         :rtype: RK
         """
         if not isinstance(other, RK):
-            raise TypeError("Cannot compose RK and object of type " + str(type(other)))
+            raise TypeError(f"Cannot compose RK and object of type {type(other)}")
 
         s1 = other.s
         a1 = other.a
@@ -609,9 +613,7 @@ class RK:
         :rtype: RK
         """
         if not isinstance(exponent, int):
-            raise TypeError(
-                "Exponent in RK power must be int, got " + str(type(exponent)) + " instead."
-            )
+            raise TypeError(f"Exponent in RK power must be int, got {type(exponent)} instead.")
 
         if exponent == 0:
             return RK([[0]], [0])
@@ -695,8 +697,8 @@ class RK:
         :type limit: int
         :rtype: int
         """
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
 
         n = 0
         while True:
@@ -704,7 +706,7 @@ class RK:
                 if abs(self._elementary_weights(t.list_repr) - 1.0 / t.factorial()) > tol:
                     return n - 1
             if n >= limit:
-                raise RuntimeError("Order equals or exceeds limit of " + str(limit))
+                raise RuntimeError(f"Order equals or exceeds limit of {limit}")
             n += 1
 
     def antisymmetric_order(self, tol: float = 1e-10, limit: int = 10) -> int:
@@ -720,8 +722,8 @@ class RK:
         :rtype: int
         """
 
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
 
         ew = self.elementary_weights_map()
         m = (ew & sign) * ew
@@ -732,7 +734,7 @@ class RK:
                 if abs(m(t) - counit(t)) > tol:
                     return n - 1
             if n >= limit:
-                raise RuntimeError("Order equals or exceeds limit of " + str(limit))
+                raise RuntimeError(f"Order equals or exceeds limit of {limit}")
             n += 1
 
     def planar_order(self, tol: float = 1e-10, limit: int = 10) -> int:
@@ -747,8 +749,8 @@ class RK:
         :type limit: int
         :rtype: int
         """
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
         return _check_planar_order(lambda t: self._elementary_weights(t.list_repr), tol, limit)
 
     def planar_antisymmetric_order(self, tol: float = 1e-10, limit: int = 10) -> int:
@@ -765,10 +767,8 @@ class RK:
         :type limit: int
         :rtype: int
         """
-        if not isinstance(tol, float):
-            raise TypeError("tol must be a float, not " + str(type(tol)))
-
-        from .nck.nck import map_product as nck_map_product
+        if not _is_real_number(tol):
+            raise TypeError(f"tol must be a real number, not {type(tol)}")
 
         ew = self.elementary_weights_map()
         sign_ew = Map(lambda t: sign_factor(t) * ew(t))

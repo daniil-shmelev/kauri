@@ -37,6 +37,8 @@ NCK convolution algebra:
     (\\tau'_{(1)})^+ \\cdot (\\tau'_{(2)})^-
 """
 
+from __future__ import annotations
+
 __all__ = ["id_sqrt", "minus", "plus"]
 
 from functools import cache

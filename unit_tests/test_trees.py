@@ -242,6 +242,31 @@ class TreeTests(unittest.TestCase):
             self.assertTrue(current_tree == current_tree, repr(current_tree))
             last_tree = current_tree
 
+    def test_dataclass_init_hides_internal_caches(self):
+        import inspect
+
+        from kauri import CommutativeForest, ForestSum, PlanarTree, TensorProductSum
+
+        for cls in (CommutativeForest, ForestSum, TensorProductSum):
+            params = list(inspect.signature(cls.__init__).parameters)
+            self.assertNotIn("count", params)
+            self.assertNotIn("hash_", params)
+        for cls in (Tree, PlanarTree):
+            params = list(inspect.signature(cls.__init__).parameters)
+            self.assertEqual(params, ["self", "list_repr"])
+
+    def test_matmul_rejects_mixed_planar_nonplanar(self):
+        from kauri import PlanarTree
+
+        with self.assertRaises(TypeError):
+            _ = Tree([]) @ PlanarTree([]).as_forest_sum()
+        with self.assertRaises(TypeError):
+            _ = Tree([]).as_forest() @ PlanarTree([]).as_forest_sum()
+        with self.assertRaises(TypeError):
+            _ = PlanarTree([]) @ Tree([]).as_forest_sum()
+        with self.assertRaises(TypeError):
+            _ = PlanarTree([]).as_ordered_forest() @ Tree([]).as_forest_sum()
+
 
 # ===========================================================================
 # Reference tests verified against published literature

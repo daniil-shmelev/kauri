@@ -29,13 +29,11 @@ from __future__ import annotations
 from collections import Counter
 from functools import cache
 from itertools import permutations, product
+from typing import Any
 
 from .generic_algebra import mkw_apply, mkw_base_char_func
 from .maps import Map
-from .mkw.mkw import (
-    _as_basis_aware_map,
-    _basis_aware_func,
-)
+from .mkw.mkw import as_basis_aware_map, basis_aware_func
 from .trees import (
     EMPTY_ORDERED_FOREST,
     ForestSum,
@@ -211,7 +209,9 @@ def _quotient_forests(
 
 
 @cache
-def delta_w_terms(forest: OrderedForest):
+def delta_w_terms(
+    forest: OrderedForest,
+) -> tuple[tuple[int, tuple[OrderedForest, ...], OrderedForest], ...]:
     """Return terms of the ordered-forest contraction coaction ``Delta_W``.
 
     Each term is ``(coeff, left_factors, right_forest)``, where
@@ -237,7 +237,7 @@ def delta_w_terms(forest: OrderedForest):
 
 def substitute(logarithmic: Map, character: Map) -> Map:
     """Return the substituted character ``logarithmic star_W character``."""
-    outer = _basis_aware_func(character)
+    outer = basis_aware_func(character)
 
     def _subst(x):
         if isinstance(x, ForestSum):
@@ -251,10 +251,10 @@ def substitute(logarithmic: Map, character: Map) -> Map:
             total += coeff * left_value * outer(right_forest)
         return total
 
-    return _as_basis_aware_map(_subst)
+    return as_basis_aware_map(_subst)
 
 
-def frozen_exponential_character(weight) -> Map:
+def frozen_exponential_character(weight: Any) -> Map:
     """The pullback character of one frozen exponential ``exp(weight * F)``.
 
     On ordered trees this is the bullet-only character:
@@ -264,7 +264,7 @@ def frozen_exponential_character(weight) -> Map:
     - ``alpha(t) = 0`` for every tree with more than one node.
     """
 
-    return _as_basis_aware_map(
+    return as_basis_aware_map(
         mkw_base_char_func(
             lambda tree, coeff=weight: (
                 1 if tree.list_repr is None else (coeff if len(tree.list_repr) == 1 else 0)

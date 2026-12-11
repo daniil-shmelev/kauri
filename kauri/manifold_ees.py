@@ -29,10 +29,16 @@ exponentials *J*, explicit flag), this module:
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
 import sympy
 
-from ._protocols import ForestLike
-from .generic_algebra import sign_factor
+from .generic_algebra import (
+    mkw_convolution_func,
+    mkw_shuffle_symmetric_value,
+    sign_factor,
+)
 from .gentrees import planar_trees_of_order, planar_trees_up_to_order
 from .mkw.mkw import coproduct_impl, forest_coproduct_impl
 from .rk import _elementary_symbolic
@@ -54,7 +60,9 @@ def _extract_symbols(conditions):
 # ---------------------------------------------------------------------------
 
 
-def symbolic_cf_params(s: int, J: int, explicit: bool = True):
+def symbolic_cf_params(
+    s: int, J: int, explicit: bool = True
+) -> tuple[sympy.Matrix, list[list[sympy.Symbol]]]:
     """
     Create symbolic SymPy parameters for a CF method.
 
@@ -79,60 +87,23 @@ def symbolic_cf_params(s: int, J: int, explicit: bool = True):
 
 
 def _shuffle_sym_value(x, tree_func):
-    """Symbolic shuffle-symmetric evaluation of a basis-aware base character.
-
-    For a tree ``x``: return ``tree_func(x)``.
-    For a forest ``(t_1, ..., t_k)``: return ``prod tree_func(t_i) / k!``.
-    This is the correct extension for a base (exponential) MKW character;
-    it is NOT used for convolution results, which are evaluated by
-    :func:`_sym_coproduct_eval` recursively through the paper's coproduct.
-    """
-    if isinstance(x, ForestLike):
-        non_empty = [t for t in x.tree_list if t.list_repr is not None]
-        if not non_empty:
-            return sympy.sympify(tree_func(x.tree_list[0]))
-        val = sympy.Integer(1)
-        for t in non_empty:
-            val *= sympy.sympify(tree_func(t))
-        k = len(non_empty)
-        if k > 1:
-            val = val / sympy.factorial(k)
-        return val
-    return sympy.sympify(tree_func(x))
+    """Symbolic shuffle-symmetric evaluation of a basis-aware base character."""
+    return sympy.sympify(mkw_shuffle_symmetric_value(x, lambda t: sympy.sympify(tree_func(t))))
 
 
 def _sym_coproduct_eval(x, left_fn, right_fn):
-    """Symbolic MKW convolution ``(left_fn * right_fn)(x)``.
-
-    Uses the paper's coproduct — ``coproduct_impl`` on trees and
-    ``forest_coproduct_impl`` on ordered forests — and evaluates each
-    side by calling ``left_fn`` / ``right_fn`` on the resulting basis
-    element.  The ``*_fn`` arguments MUST accept both trees and forests
-    (a "basis-aware" symbolic character); for base characters defined
-    only on trees, wrap via :func:`_shuffle_sym_value`.
-
-    This gives associative iterated convolution by coassociativity of
-    the MKW coproduct.
-    """
-    # Trivial cases
-    if isinstance(x, PlanarTree) and x.list_repr is None:
-        return sympy.Integer(1)
-    if isinstance(x, ForestLike):
-        trees = [t for t in x.tree_list if t.list_repr is not None]
-        if not trees:
-            return sympy.sympify(left_fn(x.tree_list[0])) * sympy.sympify(right_fn(x.tree_list[0]))
-        if len(trees) == 1:
-            return _sym_coproduct_eval(trees[0], left_fn, right_fn)
-        cp = forest_coproduct_impl(x)
-    else:
-        cp = coproduct_impl(x)
-
-    result = sympy.Integer(0)
-    for c, left, right in cp.term_list:
-        left_val = sympy.sympify(left_fn(left))
-        right_val = sympy.sympify(right_fn(right))
-        result += c * left_val * right_val
-    return sympy.expand(result)
+    """Symbolic MKW convolution ``(left_fn * right_fn)(x)``."""
+    return sympy.expand(
+        sympy.sympify(
+            mkw_convolution_func(
+                x,
+                lambda y: sympy.sympify(left_fn(y)),
+                lambda y: sympy.sympify(right_fn(y)),
+                coproduct_impl,
+                forest_coproduct_impl,
+            )
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +294,11 @@ def generate_conditions(
 # ---------------------------------------------------------------------------
 
 
-def groebner_basis(conditions, symbols=None, order="grevlex"):
+def groebner_basis(
+    conditions: Sequence[sympy.Expr],
+    symbols: Sequence[sympy.Symbol] | None = None,
+    order: str = "grevlex",
+) -> Any:
     """
     Thin wrapper around :func:`sympy.groebner`.
 
@@ -339,7 +314,7 @@ def groebner_basis(conditions, symbols=None, order="grevlex"):
     return sympy.groebner(conditions, *symbols, order=order)
 
 
-def mathematica_export(conditions) -> str:
+def mathematica_export(conditions: Sequence[sympy.Expr]) -> str:
     """Export conditions as Mathematica ``Solve`` input."""
     eqs = [sympy.mathematica_code(c) + " == 0" for c in conditions]
     return "Solve[{" + ", ".join(eqs) + "}]"
@@ -350,7 +325,9 @@ def mathematica_export(conditions) -> str:
 # ---------------------------------------------------------------------------
 
 
-def verify_conditions(conditions, substitutions) -> tuple[bool, int, sympy.Expr]:
+def verify_conditions(
+    conditions: Sequence[sympy.Expr], substitutions: Mapping[sympy.Symbol, Any]
+) -> tuple[bool, int, sympy.Expr]:
     """
     Verify all conditions are satisfied under *substitutions*.
 
@@ -368,7 +345,7 @@ def verify_conditions(conditions, substitutions) -> tuple[bool, int, sympy.Expr]
 # ---------------------------------------------------------------------------
 
 
-def verify_ees_character(phi, order: int, tol: float = 1e-10) -> bool:
+def verify_ees_character(phi: Callable[[PlanarTree], Any], order: int, tol: float = 1e-10) -> bool:
     """
     Check whether a character satisfies the EES (odd) condition up to *order*.
 
