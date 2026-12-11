@@ -37,13 +37,14 @@ NCK convolution algebra:
     (\\tau'_{(1)})^+ \\cdot (\\tau'_{(2)})^-
 """
 
-__all__ = ['id_sqrt', 'minus', 'plus']
+__all__ = ["id_sqrt", "minus", "plus"]
 
-from .trees import PlanarTree, ForestSum, TensorProductSum, ZERO_FOREST_SUM
-from .nck.nck import coproduct_impl, antipode_impl
-from .generic_algebra import apply_map, forest_apply, anti_forest_apply, func_product, sign_factor
-from .maps import Map
 from functools import cache
+
+from .generic_algebra import anti_forest_apply, apply_map, forest_apply, func_product, sign_factor
+from .maps import Map
+from .nck.nck import antipode_impl, coproduct_impl
+from .trees import ForestSum, PlanarTree, TensorProductSum
 
 
 def _planar_ident(t):
@@ -55,12 +56,14 @@ def _planar_ident(t):
 # Id^{1/2}
 # ---------------------------------------------------------------------------
 
+
 @cache
 def _planar_id_sqrt(t):
     if not isinstance(t, PlanarTree):
         raise TypeError(
             f"planar_oddeven.id_sqrt expects a PlanarTree, not {type(t)}. "
-            "Use oddeven.id_sqrt for Tree.")
+            "Use oddeven.id_sqrt for Tree."
+        )
     fs_t = t.as_forest_sum()
     if t.list_repr is None:
         return fs_t
@@ -96,6 +99,7 @@ where the product is the convolution in the NCK Hopf algebra
 # Extend NCK coproduct to ForestSum
 # ---------------------------------------------------------------------------
 
+
 def _extend_coproduct_to_forestsum(fs):
     """Extend the NCK coproduct from trees to a ForestSum.
 
@@ -122,6 +126,7 @@ def _extend_coproduct_to_forestsum(fs):
 # where S̄(τ) := (-1)^{|τ|} S(τ) and S is the NCK antipode (an
 # anti-homomorphism, so we use anti_forest_apply).
 
+
 @cache
 def _planar_minus(t):
     """Compute Id⁻ via the convolution formula on Δ(Id^{1/2}(t))."""
@@ -143,6 +148,7 @@ def _planar_minus(t):
 #
 # For each tree t with Δ(t) = t⊗e + e⊗t + Σ':
 #   plus(t) = t − minus(t) − Σ'_middle plus(left)·minus(right)
+
 
 @cache
 def _planar_plus(t):

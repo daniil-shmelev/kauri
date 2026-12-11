@@ -30,12 +30,12 @@ single-exponential-per-stage structure of :class:`CFMethod`.
 The genuinely multi-exponential schemes introduced in Celledoni,
 Marthinsen and Owren (2003) "Commutator-free Lie group methods" rely on
 flow reuse across stages (e.g. :math:`Y_4 = \\exp(k_3 - \\tfrac{1}{2}k_1)
-\\circ Y_2`), which the current :class:`CFMethod` API does not model:
+\\circ Y_2`), which :class:`CFMethod` does not model directly because
 every stage is assumed to use a single exponential applied to
-:math:`y_n`.  Users who need those methods should construct a bespoke
-:class:`CFMethod` with a larger stage count or wait for multi-exponential
-stage support.
+:math:`y_n`.  For low-storage schemes that reuse exponential prefixes
+across stages, see :class:`~kauri.cf.ReusedStageCFMethod`.
 """
+
 from fractions import Fraction as _F
 
 from .cf import CFMethod
@@ -56,8 +56,7 @@ One stage, one exponential (J = 1).  Planar order 1.
 """
 
 lie_midpoint = CFMethod(
-    a=[[_F(0), _F(0)],
-       [_F(1, 2), _F(0)]],
+    a=[[_F(0), _F(0)], [_F(1, 2), _F(0)]],
     betas=[[_F(0), _F(1)]],
     name="Lie-Midpoint",
 )
@@ -70,9 +69,7 @@ Two stages, one exponential (J = 1).  Planar order 2.
 
 cfree_rk3 = CFMethod(
     # Kutta's third-order method
-    a=[[_F(0), _F(0), _F(0)],
-       [_F(1, 2), _F(0), _F(0)],
-       [_F(-1), _F(2), _F(0)]],
+    a=[[_F(0), _F(0), _F(0)], [_F(1, 2), _F(0), _F(0)], [_F(-1), _F(2), _F(0)]],
     betas=[[_F(1, 6), _F(2, 3), _F(1, 6)]],
     name="CFree-RK3",
 )
@@ -84,10 +81,12 @@ Three stages, one exponential (J = 1).  Planar order 3.
 
 cfree_rk4 = CFMethod(
     # Classical fourth-order Runge--Kutta tableau
-    a=[[_F(0), _F(0), _F(0), _F(0)],
-       [_F(1, 2), _F(0), _F(0), _F(0)],
-       [_F(0), _F(1, 2), _F(0), _F(0)],
-       [_F(0), _F(0), _F(1), _F(0)]],
+    a=[
+        [_F(0), _F(0), _F(0), _F(0)],
+        [_F(1, 2), _F(0), _F(0), _F(0)],
+        [_F(0), _F(1, 2), _F(0), _F(0)],
+        [_F(0), _F(0), _F(1), _F(0)],
+    ],
     betas=[[_F(1, 6), _F(1, 3), _F(1, 3), _F(1, 6)]],
     name="CFree-RK4",
 )
@@ -96,5 +95,3 @@ RKMK variant of the classical fourth-order Runge--Kutta method.
 
 Four stages, one exponential (J = 1).  Planar order 4.
 """
-
-

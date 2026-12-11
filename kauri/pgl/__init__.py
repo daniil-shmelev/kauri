@@ -40,9 +40,11 @@ defined as follows.
 
   .. math::
 
-      S_{PGL}(t) = -t - \\sum_{\\substack{S \\subset \\{1,\\ldots,k\\} \\\\ S \\neq \\emptyset,\\, S \\neq \\{1,\\ldots,k\\}}} S_{PGL}(B_+(t_i : i \\in S)) \\cdot_{PGL} B_+(t_j : j \\notin S)
+      S_{PGL}(t) = -t - \\sum_{\\substack{S \\subset \\{1,\\ldots,k\\}
+          \\\\ S \\neq \\emptyset,\\, S \\neq \\{1,\\ldots,k\\}}}
+          S_{PGL}(B_+(t_i : i \\in S)) \\cdot_{PGL} B_+(t_j : j \\notin S)
 """
 
-from .pgl import antipode, counit, coproduct, product, map_power, map_product
+from .pgl import antipode, coproduct, counit, map_power, map_product, product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'product', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "product", "map_product", "map_power"]

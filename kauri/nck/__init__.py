@@ -28,9 +28,11 @@ Hopf algebra :cite:`foissy2002les`
 
   .. math::
 
-      \\Delta_{NCK}(t) = t \\otimes \\emptyset + \\emptyset \\otimes t + \\sum_{s \\subset t} [t \\setminus s] \\otimes s
+      \\Delta_{NCK}(t) = t \\otimes \\emptyset + \\emptyset \\otimes t
+      + \\sum_{s \\subset t} [t \\setminus s] \\otimes s
 
-  where the sum runs over all proper rooted subtrees :math:`s` of :math:`t`, and :math:`[t \\setminus s]`
+  where the sum runs over all proper rooted subtrees :math:`s` of :math:`t`,
+  and :math:`[t \\setminus s]`
   is the ordered forest remaining after erasing :math:`s` from :math:`t`, preserving sibling order.
 - The antipode :math:`S_{NCK}` is defined by :math:`S_{NCK}(\\bullet) = -\\bullet` and
 
@@ -45,6 +47,6 @@ Hopf algebra :cite:`foissy2002les`
     (:math:`S^2 \\neq \\mathrm{id}` in general).
 """
 
-from .nck import antipode, counit, coproduct, map_power, map_product
+from .nck import antipode, coproduct, counit, map_power, map_product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "map_product", "map_power"]

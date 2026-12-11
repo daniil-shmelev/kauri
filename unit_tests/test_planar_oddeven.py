@@ -15,15 +15,14 @@
 
 import unittest
 
-from kauri.trees import PlanarTree, ForestSum
-from kauri.gentrees import trees_of_order, planar_trees_of_order
-from kauri.planar_oddeven import id_sqrt, minus, plus
 import kauri.nck as nck
 import kauri.oddeven as oddeven
+from kauri.gentrees import planar_trees_of_order, trees_of_order
+from kauri.planar_oddeven import id_sqrt, minus, plus
+from kauri.trees import ForestSum, PlanarTree
 
 
 class PlanarIdSqrtTests(unittest.TestCase):
-
     def setUp(self):
         self.idsq = nck.map_product(id_sqrt, id_sqrt)
 
@@ -51,7 +50,6 @@ class PlanarIdSqrtTests(unittest.TestCase):
 
 
 class PlanarPlusMinusTests(unittest.TestCase):
-
     def setUp(self):
         self.pm = nck.map_product(plus, minus)
 
@@ -114,15 +112,20 @@ class PlanarPlusMinusTests(unittest.TestCase):
             for t in planar_trees_of_order(order):
                 plus_t = plus(t)
                 # counit on ForestSum: sum of coefficients * counit(forest)
-                counit_val = sum(
-                    c * (1 if all(ti.list_repr is None for ti in f) else 0)
-                    for c, f in plus_t.term_list
-                ) if plus_t.term_list else 0
+                counit_val = (
+                    sum(
+                        c * (1 if all(ti.list_repr is None for ti in f) else 0)
+                        for c, f in plus_t.term_list
+                    )
+                    if plus_t.term_list
+                    else 0
+                )
                 expected = 0  # counit(t) = 0 for non-empty trees
                 self.assertEqual(counit_val, expected)
 
 
 # ---- Helpers for canonical comparison across Tree / PlanarTree ----
+
 
 def _canonical_tree(t):
     """Type-agnostic canonical representation: sorted nested tuple of children."""
@@ -160,20 +163,16 @@ class PlanarMatchesNonPlanarTests(unittest.TestCase):
         for np_t, p_t in zip(np_trees, p_trees):
             # Verify the trees correspond to the same unordered tree
             self.assertEqual(
-                _canonical_tree(np_t), _canonical_tree(p_t),
-                f"tree mismatch at order {order}")
+                _canonical_tree(np_t), _canonical_tree(p_t), f"tree mismatch at order {order}"
+            )
             # minus values should match
             p_minus = _fs_to_dict(minus(p_t))
             np_minus = _fs_to_dict(oddeven.minus(np_t))
-            self.assertEqual(
-                p_minus, np_minus,
-                f"minus mismatch at order {order}: {np_t}")
+            self.assertEqual(p_minus, np_minus, f"minus mismatch at order {order}: {np_t}")
             # plus values should match
             p_plus = _fs_to_dict(plus(p_t))
             np_plus = _fs_to_dict(oddeven.plus(np_t))
-            self.assertEqual(
-                p_plus, np_plus,
-                f"plus mismatch at order {order}: {np_t}")
+            self.assertEqual(p_plus, np_plus, f"plus mismatch at order {order}: {np_t}")
 
     def test_matches_order_1(self):
         self._check_order(1)

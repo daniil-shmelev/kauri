@@ -14,7 +14,8 @@
 # =========================================================================
 
 """
-The ``kauri.gl`` sub-package implements the Grossman-Larson (GL) :cite:`grossman1989hopf` Hopf algebra
+The ``kauri.gl`` sub-package implements the Grossman-Larson (GL)
+:cite:`grossman1989hopf` Hopf algebra
 :math:`(H, \\Delta_{GL}, \\cdot_{GL}, \\varepsilon_{GL}, \\bullet, S_{GL})`, defined as follows.
 
 - :math:`H` is the set of all non-planar rooted trees.
@@ -26,7 +27,8 @@ The ``kauri.gl`` sub-package implements the Grossman-Larson (GL) :cite:`grossman
 
   .. math::
 
-      \\Delta_{GL}(t) = \\sum_{S \\subseteq \\{1,\\ldots,k\\}} B_+(t_i : i \\in S) \\otimes B_+(t_j : j \\notin S)
+      \\Delta_{GL}(t) = \\sum_{S \\subseteq \\{1,\\ldots,k\\}}
+          B_+(t_i : i \\in S) \\otimes B_+(t_j : j \\notin S)
 
 - The product :math:`\\cdot_{GL}` (grafting) sums over all ways of attaching the children of
   the right tree to vertices of the left tree. The product is noncommutative.
@@ -34,9 +36,11 @@ The ``kauri.gl`` sub-package implements the Grossman-Larson (GL) :cite:`grossman
 
   .. math::
 
-      S_{GL}(t) = -t - \\sum_{\\substack{S \\subset \\{1,\\ldots,k\\} \\\\ S \\neq \\emptyset,\\, S \\neq \\{1,\\ldots,k\\}}} S_{GL}(B_+(t_i : i \\in S)) \\cdot_{GL} B_+(t_j : j \\notin S)
+      S_{GL}(t) = -t - \\sum_{\\substack{S \\subset \\{1,\\ldots,k\\}
+          \\\\ S \\neq \\emptyset,\\, S \\neq \\{1,\\ldots,k\\}}}
+          S_{GL}(B_+(t_i : i \\in S)) \\cdot_{GL} B_+(t_j : j \\notin S)
 """
 
-from .gl import antipode, counit, coproduct, product, map_power, map_product
+from .gl import antipode, coproduct, counit, map_power, map_product, product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'product', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "product", "map_product", "map_power"]

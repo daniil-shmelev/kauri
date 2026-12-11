@@ -1,3 +1,18 @@
+# Copyright 2026 Daniil Shmelev
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# =========================================================================
+
 """
 Commutator-free (CF) methods for Lie group integration.
 
@@ -21,15 +36,22 @@ paper's forest coproduct (see ``kauri.mkw.forest_coproduct_impl``), and
 the combined construction gives associative composition on the MKW Hopf
 algebra — the correct Lie-group LB-series character of the method.
 """
-from functools import lru_cache
+
+from functools import cache
 from math import factorial
 
-from .rk import RK, _check_planar_order, _check_planar_antisymmetric_order
-from .maps import Map
 from ._protocols import ForestLike
-from .trees import EMPTY_PLANAR_TREE, PlanarTree
-from .generic_algebra import sign_factor
+from .generic_algebra import mkw_base_char_func, sign_factor
+from .maps import Map
+from .mkw.mkw import _as_basis_aware_map
 from .mkw.mkw import map_product as mkw_map_product
+from .rk import (
+    RK,
+    _check_planar_antisymmetric_order,
+    _check_planar_order,
+    _elementary_symbolic,
+)
+from .trees import EMPTY_PLANAR_TREE, PlanarTree
 
 
 class CFMethod:
@@ -48,26 +70,27 @@ class CFMethod:
         self.s = len(betas[0])
         self.J = len(betas)
         if len(a) != self.s or any(len(row) != self.s for row in a):
-            raise ValueError(f"Coefficient matrix A must be {self.s}x{self.s}, matching beta vector length")
-        for l, beta in enumerate(betas):
+            raise ValueError(
+                f"Coefficient matrix A must be {self.s}x{self.s}, matching beta vector length"
+            )
+        for idx, beta in enumerate(betas):
             if len(beta) != self.s:
-                raise ValueError(f"betas[{l}] has length {len(beta)}, expected {self.s}")
+                raise ValueError(f"betas[{idx}] has length {len(beta)}, expected {self.s}")
         self.a = a
         self.betas = betas
         self.name = name
-        self.b = [sum(betas[l][i] for l in range(self.J)) for i in range(self.s)]
+        self.b = [sum(betas[idx][i] for idx in range(self.J)) for i in range(self.s)]
         self._lb_character = None
         self._symbolic_lb_character = None
         self._symmetry_defect = None
 
     def projected_rk(self) -> RK:
         """The projected RK method with ``b = sum_l beta_l``."""
-        return RK(self.a, self.b,
-                  name=(self.name + " (projected)") if self.name else None)
+        return RK(self.a, self.b, name=(self.name + " (projected)") if self.name else None)
 
-    def exponential_rk(self, l: int) -> RK:
-        """The RK method ``(A, beta_l)`` for the *l*-th exponential (0-indexed)."""
-        return RK(self.a, self.betas[l])
+    def exponential_rk(self, idx: int) -> RK:
+        """The RK method ``(A, beta_idx)`` for the *idx*-th exponential (0-indexed)."""
+        return RK(self.a, self.betas[idx])
 
     def lb_character(self) -> Map:
         """
@@ -88,18 +111,15 @@ class CFMethod:
         if self._lb_character is not None:
             return self._lb_character
 
-        from .generic_algebra import mkw_base_char_func
-        from .mkw.mkw import _as_basis_aware_map
-
         exp_maps = [
             _as_basis_aware_map(
-                mkw_base_char_func(
-                    self.exponential_rk(l).elementary_weights_map().func))
-            for l in range(self.J)
+                mkw_base_char_func(self.exponential_rk(idx).elementary_weights_map().func)
+            )
+            for idx in range(self.J)
         ]
         result = exp_maps[0]
-        for l in range(1, self.J):
-            result = mkw_map_product(exp_maps[l], result)
+        for idx in range(1, self.J):
+            result = mkw_map_product(exp_maps[idx], result)
         self._lb_character = result
         return result
 
@@ -120,37 +140,33 @@ class CFMethod:
             return self._symbolic_lb_character
 
         import sympy
-        from .generic_algebra import mkw_base_char_func
-        from .mkw.mkw import _as_basis_aware_map
-        from .rk import _elementary_symbolic
 
         a_sym = sympy.Matrix(
-            self.s, self.s,
+            self.s,
+            self.s,
             lambda i, j: sympy.nsimplify(self.a[i][j], rational=True),
         )
 
         exp_maps = []
-        for l in range(self.J):
-            b_l = sympy.Matrix(
-                1, self.s,
-                lambda _, i, l=l: sympy.nsimplify(
-                    self.betas[l][i], rational=True),
+        for idx in range(self.J):
+            b_idx = sympy.Matrix(
+                1,
+                self.s,
+                lambda _, i, idx=idx: sympy.nsimplify(self.betas[idx][i], rational=True),
             )
-            cache: dict = {}
+            memo: dict = {}
 
-            def tree_fn(t, b_l=b_l, cache=cache):
+            def tree_fn(t, b_idx=b_idx, memo=memo):
                 key = t.list_repr
-                if key not in cache:
-                    cache[key] = sympy.expand(
-                        _elementary_symbolic(key, a_sym, b_l, self.s))
-                return cache[key]
+                if key not in memo:
+                    memo[key] = sympy.expand(_elementary_symbolic(key, a_sym, b_idx, self.s))
+                return memo[key]
 
-            exp_maps.append(_as_basis_aware_map(
-                mkw_base_char_func(tree_fn)))
+            exp_maps.append(_as_basis_aware_map(mkw_base_char_func(tree_fn)))
 
         result = exp_maps[0]
-        for l in range(1, self.J):
-            result = mkw_map_product(exp_maps[l], result)
+        for idx in range(1, self.J):
+            result = mkw_map_product(exp_maps[idx], result)
         self._symbolic_lb_character = result
         return result
 
@@ -168,11 +184,8 @@ class CFMethod:
         if self._symmetry_defect is not None:
             return self._symmetry_defect
 
-        from .mkw.mkw import _as_basis_aware_map
-
         alpha = self.lb_character()
-        sign_alpha = _as_basis_aware_map(
-            lambda x: sign_factor(x) * alpha(x))
+        sign_alpha = _as_basis_aware_map(lambda x: sign_factor(x) * alpha(x))
 
         self._symmetry_defect = mkw_map_product(sign_alpha, alpha)
         return self._symmetry_defect
@@ -195,8 +208,7 @@ class CFMethod:
         :param limit: Maximum order to check.
         :rtype: int
         """
-        return _check_planar_antisymmetric_order(
-            self.symmetry_defect_map(), tol, limit)
+        return _check_planar_antisymmetric_order(self.symmetry_defect_map(), tol, limit)
 
 
 class ReusedStageCFMethod:
@@ -257,12 +269,10 @@ class ReusedStageCFMethod:
         return rows, zero, one
 
     def _build_lb_character(self, a_coeffs, b_coeffs) -> Map:
-        from .mkw.mkw import _as_basis_aware_map
-
         rows, zero, one = self._owren_rows(a_coeffs, b_coeffs)
         final_row = self.s
 
-        @lru_cache(maxsize=None)
+        @cache
         def g(row_index: int, exp_count: int, tree_repr):
             if tree_repr is None:
                 return one
@@ -278,12 +288,11 @@ class ReusedStageCFMethod:
                 left = self._b_plus(children[:split]).list_repr
                 right = self._b_plus(children[split:]).list_repr
                 total = total + (
-                    g(row_index, exp_count - 1, left)
-                    * exp_character(row_index, exp_count, right)
+                    g(row_index, exp_count - 1, left) * exp_character(row_index, exp_count, right)
                 )
             return total
 
-        @lru_cache(maxsize=None)
+        @cache
         def exp_character(row_index: int, exp_count: int, tree_repr):
             if tree_repr is None:
                 return one
@@ -297,7 +306,7 @@ class ReusedStageCFMethod:
                 total = total * vector_field(row_index, exp_count, child.list_repr)
             return total / factorial(len(children))
 
-        @lru_cache(maxsize=None)
+        @cache
         def vector_field(row_index: int, exp_count: int, tree_repr):
             coeffs = rows[row_index][exp_count - 1]
             total = zero
@@ -368,8 +377,6 @@ class ReusedStageCFMethod:
     def symmetry_defect_map(self) -> Map:
         """MKW/LB symmetry defect ``D = (sign . alpha) *_MKW alpha``."""
         if self._symmetry_defect is None:
-            from .mkw.mkw import _as_basis_aware_map, map_product as mkw_map_product
-
             alpha = self.lb_character()
             sign_alpha = _as_basis_aware_map(lambda x: sign_factor(x) * alpha(x))
             self._symmetry_defect = mkw_map_product(sign_alpha, alpha)
@@ -383,6 +390,4 @@ class ReusedStageCFMethod:
         return _check_planar_order(self.lb_character(), tol, limit)
 
     def planar_antisymmetric_order(self, tol: float = 1e-10, limit: int = 10) -> int:
-        return _check_planar_antisymmetric_order(
-            self.symmetry_defect_map(), tol, limit
-        )
+        return _check_planar_antisymmetric_order(self.symmetry_defect_map(), tol, limit)

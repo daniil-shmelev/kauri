@@ -15,12 +15,15 @@
 
 import unittest
 
-from kauri.trees import (PlanarTree, NoncommutativeForest, ForestSum,
-                          EMPTY_ORDERED_FOREST, EMPTY_PLANAR_TREE)
+from kauri.trees import (
+    EMPTY_ORDERED_FOREST,
+    ForestSum,
+    NoncommutativeForest,
+    PlanarTree,
+)
 
 
 class PlanarTreeArithmeticTests(unittest.TestCase):
-
     def setUp(self):
         self.bullet = PlanarTree([])
         self.chain2 = PlanarTree([[]])
@@ -66,14 +69,14 @@ class PlanarTreeArithmeticTests(unittest.TestCase):
     # -- Power --
 
     def test_pow_zero(self):
-        self.assertEqual(self.bullet ** 0, EMPTY_ORDERED_FOREST)
+        self.assertEqual(self.bullet**0, EMPTY_ORDERED_FOREST)
 
     def test_pow_one(self):
-        result = self.bullet ** 1
+        result = self.bullet**1
         self.assertIsInstance(result, NoncommutativeForest)
 
     def test_pow_three(self):
-        result = self.bullet ** 3
+        result = self.bullet**3
         expected = NoncommutativeForest((self.bullet, self.bullet, self.bullet))
         self.assertEqual(result, expected)
 
@@ -136,7 +139,6 @@ class PlanarTreeArithmeticTests(unittest.TestCase):
 
 
 class NoncommutativeForestArithmeticTests(unittest.TestCase):
-
     def setUp(self):
         self.bullet = PlanarTree([])
         self.chain2 = PlanarTree([[]])
@@ -145,12 +147,11 @@ class NoncommutativeForestArithmeticTests(unittest.TestCase):
     # -- Power --
 
     def test_pow_zero(self):
-        self.assertEqual(self.ncf ** 0, EMPTY_ORDERED_FOREST)
+        self.assertEqual(self.ncf**0, EMPTY_ORDERED_FOREST)
 
     def test_pow_two(self):
-        result = self.ncf ** 2
-        expected = NoncommutativeForest(
-            (self.bullet, self.chain2, self.bullet, self.chain2))
+        result = self.ncf**2
+        expected = NoncommutativeForest((self.bullet, self.chain2, self.bullet, self.chain2))
         self.assertEqual(result, expected)
 
     # -- Addition / Subtraction --
@@ -218,7 +219,6 @@ class NoncommutativeForestArithmeticTests(unittest.TestCase):
 
 
 class ForestSumInteropTests(unittest.TestCase):
-
     def setUp(self):
         self.bullet = PlanarTree([])
         self.chain2 = PlanarTree([[]])

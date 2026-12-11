@@ -16,11 +16,19 @@
 """
 SVG rendering for Tree, Forest, ForestSum and TensorProductSum objects.
 """
+
 import warnings
 from typing import Union
 
-from .trees import (Tree, ForestSum, Forest, TensorProductSum,
-                    PlanarTree, NoncommutativeForest, _is_scalar)
+from .trees import (
+    Forest,
+    ForestSum,
+    NoncommutativeForest,
+    PlanarTree,
+    TensorProductSum,
+    Tree,
+    _is_scalar,
+)
 from .utils import _branch_level_sequences, _str
 
 # ── Configuration constants ──────────────────────────────────────────────
@@ -35,41 +43,43 @@ TENSOR_GAP = 14
 DISPLAY_GAP = 20
 FONT_SIZE = 14
 PADDING = 8
-CHAR_WIDTH_FACTOR = 0.6   # estimated character width as fraction of font size
+CHAR_WIDTH_FACTOR = 0.6  # estimated character width as fraction of font size
 NODE_STROKE_WIDTH = 1.0
 
-COLORS = ['black',
-          'firebrick',
-          'mediumblue',
-          'forestgreen',
-          'rebeccapurple',
-          'darkorange',
-          'grey',
-          'dodgerblue',
-          'deeppink']
+COLORS = [
+    "black",
+    "firebrick",
+    "mediumblue",
+    "forestgreen",
+    "rebeccapurple",
+    "darkorange",
+    "grey",
+    "dodgerblue",
+    "deeppink",
+]
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────
+
 
 def _shift_items_x(items, offset):
     """Shift all x-coordinates in render items by offset."""
     shifted = []
     for item in items:
         kind = item[0]
-        if kind == 'node':
-            shifted.append(('node', item[1] + offset, item[2], item[3]))
-        elif kind == 'edge':
-            shifted.append(('edge', item[1] + offset, item[2],
-                            item[3] + offset, item[4]))
-        elif kind == 'text':
-            shifted.append(('text', item[1] + offset, item[2],
-                            item[3], item[4]))
+        if kind == "node":
+            shifted.append(("node", item[1] + offset, item[2], item[3]))
+        elif kind == "edge":
+            shifted.append(("edge", item[1] + offset, item[2], item[3] + offset, item[4]))
+        elif kind == "text":
+            shifted.append(("text", item[1] + offset, item[2], item[3], item[4]))
         else:
             raise ValueError("Unknown render item kind: " + repr(kind))
     return shifted
 
 
 # ── Layer 1: Layout ──────────────────────────────────────────────────────
+
 
 def _layout_tree(level_seq, color_seq, x_center, y_base, scale):
     """Recursively compute layout items for a single tree.
@@ -83,7 +93,7 @@ def _layout_tree(level_seq, color_seq, x_center, y_base, scale):
     if level_seq == []:
         return [], 0, 0
     if level_seq == [0]:
-        return [('node', x_center, y_base, color_seq[0])], gap, level_sp
+        return [("node", x_center, y_base, color_seq[0])], gap, level_sp
 
     items = []
     branches = _branch_level_sequences(level_seq)
@@ -92,7 +102,7 @@ def _layout_tree(level_seq, color_seq, x_center, y_base, scale):
     branch_colors = []
     idx = 1
     for branch in branches:
-        branch_colors.append(color_seq[idx:idx + len(branch)])
+        branch_colors.append(color_seq[idx : idx + len(branch)])
         idx += len(branch)
 
     # Layout each branch
@@ -116,12 +126,11 @@ def _layout_tree(level_seq, color_seq, x_center, y_base, scale):
         # Edge from root to branch root (branch root is always at local
         # (0, y_base+level_sp), shifted by offset_x)
         if branch_items[i]:
-            items.append(('edge', x_center, y_base,
-                          offset_x, y_base + level_sp))
+            items.append(("edge", x_center, y_base, offset_x, y_base + level_sp))
         pos += branch_widths[i] + gap
 
     # Add root node
-    items.append(('node', x_center, y_base, color_seq[0]))
+    items.append(("node", x_center, y_base, color_seq[0]))
 
     max_height = level_sp
     if branch_heights:
@@ -140,7 +149,7 @@ def _layout_forest(forest, x_start, y_base, scale, show_empty=False):
 
     if show_empty and len(forest.tree_list) == 1 and forest.tree_list[0].list_repr is None:
         fs = FONT_SIZE * scale
-        items = [('text', x_start + fs * cw / 2, y_base, '\u2205', fs)]
+        items = [("text", x_start + fs * cw / 2, y_base, "\u2205", fs)]
         return items, fs * cw, LEVEL_SPACING * scale
 
     items = []
@@ -173,13 +182,13 @@ def _format_coeff(c, is_first, rationalise):
         return _str(c, rationalise)
     if abs_c == 1:
         if is_first:
-            return '' if not is_neg else '\u2212'
+            return "" if not is_neg else "\u2212"
         else:
-            return ''  # sign handled by +/- operator
+            return ""  # sign handled by +/- operator
     else:
         s = _str(abs_c, rationalise)
         if is_first and is_neg:
-            return '\u2212' + s
+            return "\u2212" + s
         return s
 
 
@@ -195,15 +204,15 @@ def _layout_coeff_op(items, x, c, is_first, scale, rationalise):
 
     if not is_first:
         try:
-            op = '+' if bool(c >= 0) else '\u2212'
+            op = "+" if bool(c >= 0) else "\u2212"
         except TypeError:
-            op = '+'  # symbolic coefficient — treat as positive
-        items.append(('text', x + term_gap / 2, 0, op, fs))
+            op = "+"  # symbolic coefficient — treat as positive
+        items.append(("text", x + term_gap / 2, 0, op, fs))
         x += term_gap
 
     coeff_str = _format_coeff(c, is_first, rationalise)
     if coeff_str:
-        items.append(('text', x + len(coeff_str) * fs * cw / 2, 0, coeff_str, fs))
+        items.append(("text", x + len(coeff_str) * fs * cw / 2, 0, coeff_str, fs))
         x += len(coeff_str) * fs * cw + coeff_gap
 
     return x
@@ -222,7 +231,7 @@ def _layout_forest_sum(forest_sum, scale, rationalise=False):
 
     if len(forest_sum.term_list) == 0:
         fs = FONT_SIZE * scale
-        items = [('text', 0, 0, '0', fs)]
+        items = [("text", 0, 0, "0", fs)]
         return items, fs * 0.5, fs
 
     items = []
@@ -253,7 +262,7 @@ def _layout_tensor_sum(tensor_sum, scale, rationalise=False):
     cw = CHAR_WIDTH_FACTOR
 
     if not tensor_sum.term_list:
-        items = [('text', 0, 0, '0', fs)]
+        items = [("text", 0, 0, "0", fs)]
         return items, fs * 0.5, fs
 
     items = []
@@ -271,7 +280,7 @@ def _layout_tensor_sum(tensor_sum, scale, rationalise=False):
         x += f1_w + tensor_gap / 2
 
         # Tensor symbol
-        items.append(('text', x + fs * cw / 2, 0, '\u2297', fs))
+        items.append(("text", x + fs * cw / 2, 0, "\u2297", fs))
         x += fs * cw + tensor_gap / 2
 
         # Right forest
@@ -288,6 +297,7 @@ def _layout_tensor_sum(tensor_sum, scale, rationalise=False):
 
 
 # ── Layer 2: SVG Rendering ───────────────────────────────────────────────
+
 
 def _render_svg(items, width, height, scale):
     """Convert render items into an SVG string.
@@ -309,10 +319,10 @@ def _render_svg(items, width, height, scale):
     ]
 
     # Render order: edges (behind), then nodes, then text (on top)
-    _ORDER = {'edge': 0, 'node': 1, 'text': 2}
+    _ORDER = {"edge": 0, "node": 1, "text": 2}
     for item in sorted(items, key=lambda it: _ORDER[it[0]]):
         kind = item[0]
-        if kind == 'edge':
+        if kind == "edge":
             _, x1, y1, x2, y2 = item
             parts.append(
                 f'<line x1="{x1 + pad:.1f}" y1="{height - y1 + pad:.1f}" '
@@ -320,34 +330,32 @@ def _render_svg(items, width, height, scale):
                 f'stroke="black" stroke-width="{ew:.1f}" '
                 f'stroke-linecap="round" />'
             )
-        elif kind == 'node':
+        elif kind == "node":
             _, x, y, color_idx = item
             sx, sy = x + pad, height - y + pad
-            color = COLORS[color_idx] if color_idx < len(COLORS) else 'black'
+            color = COLORS[color_idx] if color_idx < len(COLORS) else "black"
             if color_idx > 0:
                 parts.append(
                     f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r:.1f}" '
                     f'fill="{color}" stroke="black" stroke-width="{nsw}" />'
                 )
             else:
-                parts.append(
-                    f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r:.1f}" '
-                    f'fill="black" />'
-                )
+                parts.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r:.1f}" fill="black" />')
         else:
             _, x, y, text, font_size = item
             parts.append(
                 f'<text x="{x + pad:.1f}" y="{height - y + pad:.1f}" '
                 f'font-size="{font_size:.1f}" font-family="sans-serif" '
                 f'text-anchor="middle" dominant-baseline="central">'
-                f'{text}</text>'
+                f"{text}</text>"
             )
 
-    parts.append('</svg>')
-    return '\n'.join(parts)
+    parts.append("</svg>")
+    return "\n".join(parts)
 
 
 # ── Layer 3: Orchestration ───────────────────────────────────────────────
+
 
 def _layout_single(obj, scale, rationalise):
     """Layout a single tree-algebra object.
@@ -364,7 +372,7 @@ def _layout_single(obj, scale, rationalise):
         if obj.list_repr is None:
             fs = FONT_SIZE * scale
             cw = CHAR_WIDTH_FACTOR
-            items = [('text', fs * cw / 2, fs * cw / 2, '\u2205', fs)]
+            items = [("text", fs * cw / 2, fs * cw / 2, "\u2205", fs)]
             return items, fs * cw, fs * cw
         else:
             level_seq = obj.level_sequence()
@@ -376,7 +384,7 @@ def _layout_single(obj, scale, rationalise):
         fs = FONT_SIZE * scale
         cw = CHAR_WIDTH_FACTOR
         w = len(obj) * fs * cw
-        items = [('text', w / 2, 0, obj, fs)]
+        items = [("text", w / 2, 0, obj, fs)]
         return items, w, LEVEL_SPACING * scale
     elif isinstance(obj, (int, float)):
         return _layout_single(str(obj), scale, rationalise)
@@ -384,8 +392,8 @@ def _layout_single(obj, scale, rationalise):
         # Try converting to string as a fallback (e.g. sympy expressions)
         try:
             return _layout_single(str(obj), scale, rationalise)
-        except Exception:
-            raise TypeError("Cannot display object of type " + str(type(obj)))
+        except Exception as exc:
+            raise TypeError("Cannot display object of type " + str(type(obj))) from exc
 
 
 def _to_svg(*objects, scale=1.0, rationalise=False):
@@ -418,24 +426,30 @@ def _to_svg(*objects, scale=1.0, rationalise=False):
 
 # ── Jupyter detection ────────────────────────────────────────────────────
 
+
 def _in_jupyter():
     try:
         from IPython import get_ipython
+
         ip = get_ipython()
-        return ip is not None and 'IPKernelApp' in ip.config
+        return ip is not None and "IPKernelApp" in ip.config
     except (ImportError, AttributeError):
         return False
 
 
 # ── Public API ───────────────────────────────────────────────────────────
 
-def display(*objects: Union[Tree, Forest, ForestSum, TensorProductSum,
-                           PlanarTree, NoncommutativeForest, str],
-            scale: float = 1.0,
-            fig_size: tuple = None,
-            file_name: str = None,
-            use_plt: bool = None,
-            rationalise: bool = False) -> None:
+
+def display(
+    *objects: Union[
+        Tree, Forest, ForestSum, TensorProductSum, PlanarTree, NoncommutativeForest, str
+    ],
+    scale: float = 1.0,
+    fig_size: tuple = None,
+    file_name: str = None,
+    use_plt: bool = None,
+    rationalise: bool = False,
+) -> None:
     """
     Display one or more tree-algebra objects, optionally with string labels.
 
@@ -450,8 +464,7 @@ def display(*objects: Union[Tree, Forest, ForestSum, TensorProductSum,
     :param file_name: If provided, saves SVG to ``file_name.svg``
     :param rationalise: If True, rationalise float coefficients
     """
-    _TREE_TYPES = (Tree, Forest, ForestSum, TensorProductSum,
-                   PlanarTree, NoncommutativeForest)
+    _TREE_TYPES = (Tree, Forest, ForestSum, TensorProductSum, PlanarTree, NoncommutativeForest)
 
     if not objects:
         raise TypeError("display() requires at least one argument.")
@@ -461,7 +474,7 @@ def display(*objects: Union[Tree, Forest, ForestSum, TensorProductSum,
             continue
         if not isinstance(obj, _TREE_TYPES):
             # Allow anything with a __str__ method (e.g. sympy expressions)
-            if not hasattr(obj, '__str__'):
+            if not hasattr(obj, "__str__"):
                 raise TypeError("Cannot display object of type " + str(type(obj)))
             continue
         if isinstance(obj, ForestSum) and len(obj.term_list) == 0:
@@ -472,19 +485,24 @@ def display(*objects: Union[Tree, Forest, ForestSum, TensorProductSum,
             raise ValueError("Cannot display labelled trees with more than 9 different colors.")
 
     if use_plt is not None:
-        warnings.warn("use_plt is deprecated and ignored. Output is now SVG.",
-                       DeprecationWarning, stacklevel=2)
+        warnings.warn(
+            "use_plt is deprecated and ignored. Output is now SVG.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
     if fig_size is not None:
-        warnings.warn("fig_size is deprecated and ignored. SVG auto-sizes.",
-                       DeprecationWarning, stacklevel=2)
+        warnings.warn(
+            "fig_size is deprecated and ignored. SVG auto-sizes.", DeprecationWarning, stacklevel=2
+        )
 
     svg = _to_svg(*objects, scale=scale, rationalise=rationalise)
 
     if file_name is not None:
-        with open(file_name + '.svg', 'w', encoding='utf-8') as fh:
+        with open(file_name + ".svg", "w", encoding="utf-8") as fh:
             fh.write(svg)
 
     if _in_jupyter():
         from IPython.display import display as ipy_display
-        ipy_display({'image/svg+xml': svg}, raw=True)
+
+        ipy_display({"image/svg+xml": svg}, raw=True)

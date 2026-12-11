@@ -16,33 +16,35 @@
 """
 Runge-Kutta Schemes
 """
+
 from __future__ import annotations
+
 import copy
-from typing import Union, Callable, Tuple
 import warnings
+from collections.abc import Callable
 
 try:
+    import matplotlib.pyplot as plt
     import numpy as np
     import sympy
     from scipy.optimize import root as _scipy_root
-    import matplotlib.pyplot as plt
     from tqdm import tqdm
 except ImportError:
     np = sympy = _scipy_root = plt = tqdm = None
 
+from ._protocols import ForestLike, ForestSumLike, TreeLike
+from .bck import counit
+from .generic_algebra import apply_map, sign_factor
+from .gentrees import planar_trees_of_order, trees_of_order
+from .maps import Map, sign
+from .trees import Forest, ForestSum, Tree, _is_scalar
+
+
 def _require_full():
     if np is None:
         raise ImportError(
-            "This feature requires additional dependencies. "
-            "Install with: pip install kauri[full]"
+            "This feature requires additional dependencies. Install with: pip install kauri[full]"
         )
-
-from .gentrees import trees_of_order, planar_trees_of_order
-from .trees import Tree, Forest, ForestSum, PlanarTree, _is_scalar
-from ._protocols import TreeLike, ForestLike, ForestSumLike
-from .maps import Map, sign
-from .generic_algebra import apply_map, sign_factor
-from .bck import counit
 
 
 def _check_planar_order(char_func, tol, limit):
@@ -50,7 +52,7 @@ def _check_planar_order(char_func, tol, limit):
     n = 0
     while True:
         for t in planar_trees_of_order(n):
-            if abs(char_func(t) - 1. / t.factorial()) > tol:
+            if abs(char_func(t) - 1.0 / t.factorial()) > tol:
                 return n - 1
         if n >= limit:
             raise RuntimeError(f"Order equals or exceeds limit of {limit}")
@@ -69,8 +71,10 @@ def _check_planar_antisymmetric_order(defect_func, tol, limit):
             raise RuntimeError(f"Order equals or exceeds limit of {limit}")
         n += 1
 
+
 def _internal_symbolic(i, t_rep, a, b, s):
-    return sum(a[i,j] * _derivative_symbolic(j, t_rep, a, b, s) for j in range(s))
+    return sum(a[i, j] * _derivative_symbolic(j, t_rep, a, b, s) for j in range(s))
+
 
 def _derivative_symbolic(i, t_rep, a, b, s):
     if t_rep is None or len(t_rep) == 1:
@@ -80,14 +84,16 @@ def _derivative_symbolic(i, t_rep, a, b, s):
         out *= _internal_symbolic(i, subtree, a, b, s)
     return out
 
+
 def _elementary_symbolic(t_rep, a, b, s):
-    if t_rep is None: # Empty tree
+    if t_rep is None:  # Empty tree
         return 1
-    if len(t_rep) == 1: # Singleton tree
+    if len(t_rep) == 1:  # Singleton tree
         return sum(b)
     return sum(b[i] * _derivative_symbolic(i, t_rep, a, b, s) for i in range(s))
 
-def _rk_symbolic_weight(t, s, explicit = False, a_mask = None, b_mask = None):
+
+def _rk_symbolic_weight(t, s, explicit=False, a_mask=None, b_mask=None):
     if a_mask is None:
         a_mask = [[1 for _ in range(s)] for _ in range(s)]
     if b_mask is None:
@@ -97,14 +103,14 @@ def _rk_symbolic_weight(t, s, explicit = False, a_mask = None, b_mask = None):
             for j in range(i, s):
                 a_mask[i][j] = 0
 
-    a = sympy.Matrix(s, s, lambda i, j: sympy.symbols(f'a{i}{j}'))
-    b = sympy.Matrix(1, s, lambda i, j: sympy.symbols(f'b{j}'))
+    a = sympy.Matrix(s, s, lambda i, j: sympy.symbols(f"a{i}{j}"))
+    b = sympy.Matrix(1, s, lambda i, j: sympy.symbols(f"b{j}"))
 
     # Zero terms according to mask
     for i in range(s):
         for j in range(s):
             if not a_mask[i][j]:
-                a[i,j] = 0
+                a[i, j] = 0
 
     for i in range(s):
         if not b_mask[i]:
@@ -112,33 +118,38 @@ def _rk_symbolic_weight(t, s, explicit = False, a_mask = None, b_mask = None):
 
     return _elementary_symbolic(t.list_repr, a, b, s)
 
+
 def rk_symbolic_weight(
-        t : Union[Tree, Forest, ForestSum],
-        s : int,
-        explicit : bool = False,
-        a_mask : list = None,
-        b_mask : list = None,
-        mathematica_code : bool = False,
-        rationalise : bool = True
-) -> Union[sympy.core.add.Add, str]:
+    t: Tree | Forest | ForestSum,
+    s: int,
+    explicit: bool = False,
+    a_mask: list = None,
+    b_mask: list = None,
+    mathematica_code: bool = False,
+    rationalise: bool = True,
+) -> sympy.core.add.Add | str:
     """
-    Returns the elementary weight of a Tree, Forest or ForestSum :math:`t` as a SymPy symbolic expression.
+    Returns the elementary weight of a Tree, Forest or ForestSum :math:`t` as a SymPy symbolic
+    expression.
 
     :param t: A Tree, Forest or ForestSum
     :param s: The number of Runge--Kutta stages
     :type s: int
-    :param explicit: If true, assumes the Runge--Kutta scheme is explicit, i.e. :math:`a_{ij} = 0` for :math:`i \\leq j`.
+    :param explicit: If true, assumes the Runge--Kutta scheme is explicit, i.e.
+        :math:`a_{ij} = 0` for :math:`i \\leq j`.
     :type explicit: bool
-    :param a_mask: A two-dimensional array specifying which coefficients of the Runge--Kutta parameter matrix :math:`A`
-        are non-zero. If not None, sets :math:`a_{ij} = 0` for all :math:`i,j` such that ``a_mask[i][j] = 0``.
-    :param b_mask: A one-dimensional array or list specifying which coefficients of the Runge--Kutta parameter vector :math:`b`
-        are non-zero. If not None, sets :math:`b_i = 0` for all :math:`i` such that ``b_mask[i] = 0``.
+    :param a_mask: A two-dimensional array specifying which coefficients of the Runge--Kutta
+        parameter matrix :math:`A` are non-zero. If not None, sets :math:`a_{ij} = 0` for all
+        :math:`i,j` such that ``a_mask[i][j] = 0``.
+    :param b_mask: A one-dimensional array or list specifying which coefficients of the
+        Runge--Kutta parameter vector :math:`b` are non-zero. If not None, sets :math:`b_i = 0`
+        for all :math:`i` such that ``b_mask[i] = 0``.
     :param mathematica_code: If true, outputs the expression as mathematica code.
     :type mathematica_code: bool
     :param rationalise: If true, will attempt to rationalise the coefficients in the expression
     :type rationalise: bool
-    :returns: The elementary weight of :math:`t`, as a SymPy symbolic expression if `mathematica_code` is False or as a
-        string if `mathematica_code` is True.
+    :returns: The elementary weight of :math:`t`, as a SymPy symbolic expression if
+        `mathematica_code` is False or as a string if `mathematica_code` is True.
     :rtype: sympy.core.add.Add | string
 
     **Example usage:**
@@ -155,7 +166,10 @@ def rk_symbolic_weight(
 
     """
     if not isinstance(t, (int, float, TreeLike, ForestLike, ForestSumLike)):
-        raise TypeError("t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not " + str(type(t)))
+        raise TypeError(
+            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not "
+            + str(type(t))
+        )
     if not isinstance(s, int):
         raise TypeError("Number of stages s must be an int, not " + str(type(s)))
     if not isinstance(explicit, bool):
@@ -174,10 +188,10 @@ def rk_symbolic_weight(
     if _is_scalar(t):
         t_ = t * Tree(None).as_forest_sum()
 
-    out = apply_map(t_, lambda x : _rk_symbolic_weight(x, s, explicit, a_mask, b_mask))
+    out = apply_map(t_, lambda x: _rk_symbolic_weight(x, s, explicit, a_mask, b_mask))
 
     if rationalise:
-        out = sympy.nsimplify(out, tolerance=1e-10, rational = True)
+        out = sympy.nsimplify(out, tolerance=1e-10, rational=True)
 
     if mathematica_code:
         out = sympy.mathematica_code(out)
@@ -185,32 +199,36 @@ def rk_symbolic_weight(
 
 
 def rk_order_cond(
-        t : Union[Tree, Forest, ForestSum],
-        s : int,
-        explicit : bool = False,
-        a_mask : list = None,
-        b_mask : list = None,
-        mathematica_code : bool = False,
-        rationalise : bool = True
-) -> Union[sympy.core.add.Add, str]:
+    t: Tree | Forest | ForestSum,
+    s: int,
+    explicit: bool = False,
+    a_mask: list = None,
+    b_mask: list = None,
+    mathematica_code: bool = False,
+    rationalise: bool = True,
+) -> sympy.core.add.Add | str:
     """
-    Returns the Runge--Kutta order condition associated with tree :math:`t` as a SymPy symbolic expression.
+    Returns the Runge--Kutta order condition associated with tree :math:`t` as a SymPy symbolic
+    expression.
 
     :param t: A Tree
     :param s: The number of Runge--Kutta stages
     :type s: int
-    :param explicit: If true, assumes the Runge--Kutta scheme is explicit, i.e. :math:`a_{ij} = 0` for :math:`i \\leq j`.
+    :param explicit: If true, assumes the Runge--Kutta scheme is explicit, i.e.
+        :math:`a_{ij} = 0` for :math:`i \\leq j`.
     :type explicit: bool
-    :param a_mask: A two-dimensional array specifying which coefficients of the Runge--Kutta parameter matrix :math:`A`
-        are non-zero. If not None, sets :math:`a_{ij} = 0` for all :math:`i,j` such that ``a_mask[i][j] = 0``.
-    :param b_mask: A one-dimensional array or list specifying which coefficients of the Runge--Kutta parameter vector :math:`b`
-        are non-zero. If not None, sets :math:`b_i = 0` for all :math:`i` such that ``b_mask[i] = 0``.
+    :param a_mask: A two-dimensional array specifying which coefficients of the Runge--Kutta
+        parameter matrix :math:`A` are non-zero. If not None, sets :math:`a_{ij} = 0` for all
+        :math:`i,j` such that ``a_mask[i][j] = 0``.
+    :param b_mask: A one-dimensional array or list specifying which coefficients of the
+        Runge--Kutta parameter vector :math:`b` are non-zero. If not None, sets :math:`b_i = 0`
+        for all :math:`i` such that ``b_mask[i] = 0``.
     :param mathematica_code: If true, outputs the expression as mathematica code.
     :type mathematica_code: bool
     :param rationalise: If true, will attempt to rationalise the coefficients in the expression
     :type rationalise: bool
-    :returns: The order condition associated with the tree :math:`t`, as a SymPy symbolic expression if `mathematica_code` is False or as a
-        string if `mathematica_code` is True.
+    :returns: The order condition associated with the tree :math:`t`, as a SymPy symbolic
+        expression if `mathematica_code` is False or as a string if `mathematica_code` is True.
     :rtype: sympy.core.add.Add | string
 
     **Example usage:**
@@ -228,9 +246,15 @@ def rk_order_cond(
     """
     _require_full()
     if not isinstance(t, (int, float, TreeLike, ForestLike, ForestSumLike)):
-        raise TypeError("t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not " + str(type(t)))
+        raise TypeError(
+            "t must be a Tree, Forest, ForestSum (or planar equivalent), int or float, not "
+            + str(type(t))
+        )
 
-    return rk_symbolic_weight(t - 1. / t.factorial(), s, explicit, a_mask, b_mask, mathematica_code, rationalise)
+    return rk_symbolic_weight(
+        t - 1.0 / t.factorial(), s, explicit, a_mask, b_mask, mathematica_code, rationalise
+    )
+
 
 class RK:
     """
@@ -249,7 +273,8 @@ class RK:
     :param a: The Runge--Kutta parameter matrix :math:`A`.
     :param b: The Runge--Kutta parameter vector :math:`b`.
     """
-    def __init__(self, a, b, name = None):
+
+    def __init__(self, a, b, name=None):
         _valid_types = (list, np.ndarray) if np is not None else (list,)
         if not isinstance(a, _valid_types):
             raise TypeError("a must be a list or array, not " + str(type(a)))
@@ -259,7 +284,9 @@ class RK:
         self.name = name
         self.s = len(b)
         if len(a) != self.s or len(a[0]) != self.s:
-            raise ValueError("Parameter 'a' must be a square s x s matrix and b a vector of length s")
+            raise ValueError(
+                "Parameter 'a' must be a square s x s matrix and b a vector of length s"
+            )
 
         self.a = a
         self.b = b
@@ -269,7 +296,6 @@ class RK:
         self.deriv_dict = {}
         for i in range(self.s):
             self.deriv_dict[(i, None)] = 1
-
 
     def __repr__(self):
         out = "["
@@ -291,7 +317,7 @@ class RK:
         a_inv = [[self.a[i][j] - self.b[j] for j in range(self.s)] for i in range(self.s)]
         return RK(a_inv, b_inv)
 
-    def reverse(self) -> 'RK':
+    def reverse(self) -> RK:
         """
         Returns the RK scheme given by reversing the step size h to -h, with Butcher tableau:
 
@@ -305,9 +331,12 @@ class RK:
 
         :rtype: RK
         """
-        return RK([[-self.a[i][j] for j in range(self.s)] for i in range(self.s)], [-self.b[i] for i in range(self.s)])
+        return RK(
+            [[-self.a[i][j] for j in range(self.s)] for i in range(self.s)],
+            [-self.b[i] for i in range(self.s)],
+        )
 
-    def adjoint(self) -> 'RK':
+    def adjoint(self) -> RK:
         """
         Returns the adjoint Runge--Kutta method, given by the Butcher tableau:
 
@@ -319,13 +348,17 @@ class RK:
                  & \\widetilde{b}^T
             \\end{array}
 
-        where :math:`\\widetilde{b}_i := b_{s+1-i}` and :math:`\\widetilde{A}_{ij} := A_{s+1 - i, s+ 1 - j}` for all
+        where :math:`\\widetilde{b}_i := b_{s+1-i}` and
+        :math:`\\widetilde{A}_{ij} := A_{s+1 - i, s+ 1 - j}` for all
         :math:`1 \\leq i,j \\leq s`.
 
         :rtype: RK
         """
         b_adj = [self.b[self.s - 1 - j] for j in range(self.s)]
-        a_adj = [[self.b[self.s - 1 - j] - self.a[self.s - 1 - i][self.s - j - 1] for j in range(self.s)] for i in range(self.s)]
+        a_adj = [
+            [self.b[self.s - 1 - j] - self.a[self.s - 1 - i][self.s - j - 1] for j in range(self.s)]
+            for i in range(self.s)
+        ]
         return RK(a_adj, b_adj)
 
     def _explicit_step(self, y0, t0, f, h):
@@ -338,7 +371,7 @@ class RK:
         y_next = y0 + h * sum(self.b[i] * k[i] for i in range(self.s))
         return y_next
 
-    def _implicit_step(self, y0, t0, f, h, tol = 1e-10, max_iter = 100):
+    def _implicit_step(self, y0, t0, f, h, tol=1e-10, max_iter=100):
         y0 = np.array(y0)
         dim = len(y0)
 
@@ -357,23 +390,24 @@ class RK:
 
             return np.concatenate(G_vec)
 
-        sol = _scipy_root(G, k0, method='hybr', tol=tol, options={'maxfev': max_iter})
+        sol = _scipy_root(G, k0, method="hybr", tol=tol, options={"maxfev": max_iter})
 
         if not sol.success:
-            warnings.warn(f"Implicit RK solver failed: {sol.message}")
+            warnings.warn(f"Implicit RK solver failed: {sol.message}", stacklevel=2)
 
         K = sol.x.reshape((self.s, dim))
         y_next = y0 + h * sum(self.b[i] * K[i] for i in range(self.s))
         return y_next
 
-    def step(self,
-             y0 : Union[list, np.ndarray],
-             t0 : float,
-             f : Callable[[float, float], Union[list, np.ndarray]],
-             h : float,
-             tol : float = 1e-10,
-             max_iter : int = 100
-             ) -> Union[list, np.ndarray]:
+    def step(
+        self,
+        y0: list | np.ndarray,
+        t0: float,
+        f: Callable[[float, float], list | np.ndarray],
+        h: float,
+        tol: float = 1e-10,
+        max_iter: int = 100,
+    ) -> list | np.ndarray:
         """
         Runs one step of the Runge--Kutta method.
 
@@ -385,9 +419,11 @@ class RK:
         :type f: callable
         :param h: Step size
         :type h: float
-        :param tol: Tolerance for the root solving algorithm. Only applicable if the scheme is implicit.
+        :param tol: Tolerance for the root solving algorithm. Only applicable if the scheme
+            is implicit.
         :type tol: float
-        :param max_iter: Maximum number of iterations for the root solving algorithm. Only applicable if the scheme is implicit.
+        :param max_iter: Maximum number of iterations for the root solving algorithm.
+            Only applicable if the scheme is implicit.
         :type max_iter: int
         :return: Next point, y1
         :rtype: list | array
@@ -408,7 +444,8 @@ class RK:
             raise TypeError("max_iter must be an int, not " + str(type(max_iter)))
 
         def f_(t_, y_):
-            return np.array(f(t_,y_))
+            return np.array(f(t_, y_))
+
         y0_ = np.array(y0).copy()
 
         if self.explicit:
@@ -416,18 +453,19 @@ class RK:
 
         return self._implicit_step(y0_, t0, f_, h, tol, max_iter)
 
-    def run(self,
-            y0 : Union[list, np.ndarray],
-            t0 : float,
-            t_end : float,
-            f : Callable[[float, float], Union[list, np.ndarray]],
-            n : int,
-            tol : float = 1e-10,
-            max_iter : int = 100,
-            plot : bool = False,
-            plot_dims : Union[list, np.ndarray] = None,
-            plot_kwargs : dict = None
-            ) -> Tuple[list, list]:
+    def run(
+        self,
+        y0: list | np.ndarray,
+        t0: float,
+        t_end: float,
+        f: Callable[[float, float], list | np.ndarray],
+        n: int,
+        tol: float = 1e-10,
+        max_iter: int = 100,
+        plot: bool = False,
+        plot_dims: list | np.ndarray = None,
+        plot_kwargs: dict = None,
+    ) -> tuple[list, list]:
         """
         Runs the Runge--Kutta method.
 
@@ -441,9 +479,11 @@ class RK:
         :type f: callable
         :param n: Number of steps
         :type n: int
-        :param tol: Tolerance for the root solving algorithm. Only applicable if the scheme is implicit.
+        :param tol: Tolerance for the root solving algorithm. Only applicable if the scheme
+            is implicit.
         :type tol: float
-        :param max_iter: Maximum number of iterations for the root solving algorithm. Only applicable if the scheme is implicit.
+        :param max_iter: Maximum number of iterations for the root solving algorithm.
+            Only applicable if the scheme is implicit.
         :type max_iter: int
         :param plot: If true, will plot the solution
         :type plot: bool
@@ -487,6 +527,7 @@ class RK:
 
         def f_(t_, y_):
             return np.array(f(t_, y_))
+
         y0_ = np.array(y0).copy()
 
         t_vals = [t0]
@@ -496,7 +537,11 @@ class RK:
         y = y0_.copy()
         h = (t_end - t0) / n
 
-        step_func = (lambda y_, t_ : self._explicit_step(y_, t_, f_, h)) if self.explicit else (lambda y_, t_ : self._implicit_step(y_, t_, f_, h, tol, max_iter))
+        step_func = (
+            (lambda y_, t_: self._explicit_step(y_, t_, f_, h))
+            if self.explicit
+            else (lambda y_, t_: self._implicit_step(y_, t_, f_, h, tol, max_iter))
+        )
 
         for _ in tqdm(range(n)):
             y = step_func(y, t)
@@ -509,9 +554,10 @@ class RK:
 
         return t_vals, y_vals
 
-    def __mul__(self, other : 'RK') -> 'RK':
+    def __mul__(self, other: RK) -> RK:
         """
-        Returns the composition of two RK schemes, :math:`(A_1, b_1)` and :math:`(A_2, b_2)`, with Butcher tableau:
+        Returns the composition of two RK schemes, :math:`(A_1, b_1)` and :math:`(A_2, b_2)`,
+        with Butcher tableau:
 
         .. math::
 
@@ -541,12 +587,12 @@ class RK:
         a += [[b1[j] for j in range(s1)] + [a2[i][j] for j in range(s2)] for i in range(s2)]
         b = list(b1) + list(b2)
 
-        return RK(a,b)
+        return RK(a, b)
 
-    def __pow__(self, exponent : int) -> 'RK':
+    def __pow__(self, exponent: int) -> RK:
         """
-        Returns the compositional power of the Runge--Kutta scheme. In particular, ``self ** (-1)`` returns the scheme
-        with Butcher tableau:
+        Returns the compositional power of the Runge--Kutta scheme. In particular,
+        ``self ** (-1)`` returns the scheme with Butcher tableau:
 
         .. math::
 
@@ -563,7 +609,9 @@ class RK:
         :rtype: RK
         """
         if not isinstance(exponent, int):
-            raise TypeError("Exponent in RK power must be int, got " + str(type(exponent)) + " instead.")
+            raise TypeError(
+                "Exponent in RK power must be int, got " + str(type(exponent)) + " instead."
+            )
 
         if exponent == 0:
             return RK([[0]], [0])
@@ -576,7 +624,7 @@ class RK:
             expn_ = exponent
 
         out = base
-        for _ in range(expn_-1):
+        for _ in range(expn_ - 1):
             out = out * base
         return out
 
@@ -601,12 +649,15 @@ class RK:
 
     def elementary_weights_map(self) -> Map:
         """
-        Returns the elementary weight function of the Runge-Kutta method as an instance of the Map class.
+        Returns the elementary weight function of the Runge-Kutta method as an instance of the
+        Map class.
 
         :rtype: Map
         """
+
         def f_(x):
             return self._elementary_weights(x.list_repr)
+
         return Map(f_)
 
     def modified_equation_map(self) -> Map:
@@ -631,15 +682,16 @@ class RK:
         """
         return self.elementary_weights_map().modified_equation()
 
-    def order(self, tol : float = 1e-10, limit : int = 10) -> int:
+    def order(self, tol: float = 1e-10, limit: int = 10) -> int:
         """
         Returns the order of the RK scheme.
 
-        :param tol: Tolerance for evaluating order conditions. An order condition of the form ``self.elementary_weights(t) = 1./t.factorial()``
-            is considered to be satisfied if ``abs( self.elementary_weights(t) - 1./t.factorial() ) < tol``
+        :param tol: Tolerance for evaluating order conditions. An order condition of the form
+            ``self.elementary_weights(t) = 1./t.factorial()`` is considered to be satisfied if
+            ``abs(self.elementary_weights(t) - 1./t.factorial()) < tol``.
         :type tol: float
-        :param limit: Highest admissible order. If the order equals or exceeds this limit, a runtime error
-            will be raised.
+        :param limit: Highest admissible order. If the order equals or exceeds this limit,
+            a runtime error will be raised.
         :type limit: int
         :rtype: int
         """
@@ -649,21 +701,21 @@ class RK:
         n = 0
         while True:
             for t in trees_of_order(n):
-                if abs(self._elementary_weights(t.list_repr) - 1. / t.factorial()) > tol:
-                    return n-1
+                if abs(self._elementary_weights(t.list_repr) - 1.0 / t.factorial()) > tol:
+                    return n - 1
             if n >= limit:
                 raise RuntimeError("Order equals or exceeds limit of " + str(limit))
             n += 1
 
-    def antisymmetric_order(self, tol : float = 1e-10, limit : int = 10) -> int:
+    def antisymmetric_order(self, tol: float = 1e-10, limit: int = 10) -> int:
         """
         Returns the antisymmetric order of the RK scheme. See :cite:`shmelev2025ees`
         for details.
 
         :param tol: Tolerance for evaluating order conditions.
         :type tol: float
-        :param limit: Highest admissible order. If the order equals or exceeds this limit, a runtime error
-            will be raised.
+        :param limit: Highest admissible order. If the order equals or exceeds this limit,
+            a runtime error will be raised.
         :type limit: int
         :rtype: int
         """
@@ -697,8 +749,7 @@ class RK:
         """
         if not isinstance(tol, float):
             raise TypeError("tol must be a float, not " + str(type(tol)))
-        return _check_planar_order(
-            lambda t: self._elementary_weights(t.list_repr), tol, limit)
+        return _check_planar_order(lambda t: self._elementary_weights(t.list_repr), tol, limit)
 
     def planar_antisymmetric_order(self, tol: float = 1e-10, limit: int = 10) -> int:
         """

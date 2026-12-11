@@ -16,11 +16,13 @@
 """
 The CEM Hopf algebra module
 """
-from functools import cache
+
 import itertools
-from ..maps import Map
-from ..trees import (Tree, PlanarTree, Forest, ForestSum, TensorProductSum)
+from functools import cache
+
 from ..generic_algebra import func_power
+from ..maps import Map
+from ..trees import Forest, ForestSum, PlanarTree, TensorProductSum, Tree
 
 
 def counit_impl(t):
@@ -28,6 +30,7 @@ def counit_impl(t):
     if t.list_repr is None:
         return 1
     return 1 if len(t.list_repr) == 1 else 0
+
 
 @cache
 def antipode_impl(t):
@@ -39,15 +42,16 @@ def antipode_impl(t):
         return t.as_forest_sum()
 
     cp = coproduct_impl(t)
-    out = -t.as_forest_sum() # First term, -t
-    for c, branches, subtree_ in cp: # Remaining terms
-        subtree = subtree_[0] # Convert from Forest to Tree
+    out = -t.as_forest_sum()  # First term, -t
+    for c, branches, subtree_ in cp:  # Remaining terms
+        subtree = subtree_[0]  # Convert from Forest to Tree
         if branches.equals(t.as_forest()) or subtree.equals(t):
-            continue # We've already included the -t term at the start, so move on
+            continue  # We've already included the -t term at the start, so move on
         out = out - c * antipode_impl(subtree) * branches
 
     # Single node tree is the unit, so can reduce here
     return ForestSum(tuple((c, _unit_reduced(f)) for c, f in out.term_list)).simplify()
+
 
 def _unit_reduced(forest):
     # Forest.singleton_reduced() for colored forests: the single-node tree of
@@ -57,6 +61,7 @@ def _unit_reduced(forest):
     if len(tree_list) < len(out.tree_list):
         out = Forest(tree_list or (Tree([]),))
     return out
+
 
 @cache
 def _coproduct_helper(t):
@@ -70,15 +75,15 @@ def _coproduct_helper(t):
 
     # Caching of this function makes it fairly efficient for large computations.
 
-    if t.list_repr is None: # Empty tree
+    if t.list_repr is None:  # Empty tree
         return [Tree([]).as_forest()], [Tree([])]
-    if len(t.list_repr) == 1: # Singleton tree
+    if len(t.list_repr) == 1:  # Singleton tree
         return [t.as_forest()], [t]
 
     # Compute the coproducts of t_1, t_2, ..., t_k
     subtree_coproduct_trees = []
     subtree_coproduct_forests = []
-    for rep in t.list_repr[:-1]: # Recall last element is the root label, so take [:-1]
+    for rep in t.list_repr[:-1]:  # Recall last element is the root label, so take [:-1]
         b, s = _coproduct_helper(Tree(rep))
         subtree_coproduct_trees.append(s)
         subtree_coproduct_forests.append(b)
@@ -87,14 +92,13 @@ def _coproduct_helper(t):
     t_coproduct_trees = []
     t_coproduct_forests = []
 
-    k = len(subtree_coproduct_trees) # Number of subtrees
+    k = len(subtree_coproduct_trees)  # Number of subtrees
 
     # For each edge connecting a subtree to the root, we can either contract
     # it or not. The "edges" parameter here is a list of binary flags which
     # determine which edges to contract. We must loop over all possible
     # combinations of these flags, of which there are 2^k.
     for edges in itertools.product([0, 1], repeat=k):
-
         # For a given choice of edges to contract, we must now loop over all
         # possible combinations of coproduct terms of subtrees. This is the same
         # logic as in the BCK case, but split into two loops handling the trees
@@ -107,27 +111,34 @@ def _coproduct_helper(t):
             for edge, t_ in zip(edges, p):
                 if t_.list_repr is None:
                     continue
-                rep += t_.list_repr[:-1] if edge else [t_.list_repr] # Add to tree, contracting the edge if necessary
-            t_coproduct_trees.append(Tree(rep + [t.list_repr[-1]])) # A contracted vertex keeps the color of its root
+                rep += (
+                    t_.list_repr[:-1] if edge else [t_.list_repr]
+                )  # Add to tree, contracting the edge if necessary
+            t_coproduct_trees.append(
+                Tree(rep + [t.list_repr[-1]])
+            )  # A contracted vertex keeps the color of its root
 
         # Get forests
         for p in itertools.product(*subtree_coproduct_forests):
             # Must ensure that the first tree in the forest is connected to the root,
             # as it's important to know what this tree is for the recursion.
             # If no such tree, add an empty tree to the forest to signify this
-            # Forest constructor does not call Forest.simplify(), meaning this empty tree will survive
+            # Forest constructor does not call Forest.simplify(), so this empty tree survives
             t_list_ = []
-            root_tree_repr = [] # The tree connected to the root
+            root_tree_repr = []  # The tree connected to the root
             for edge, f in zip(edges, p):
                 if edge:
                     root_tree_repr += [f.tree_list[0].list_repr]
                     t_list_ += f.tree_list[1:]
                 else:
                     t_list_ += f.tree_list
-            t_list_ = [Tree(root_tree_repr + [t.list_repr[-1]])] + t_list_ # Keep tree connected to root at the start
+            t_list_ = [
+                Tree(root_tree_repr + [t.list_repr[-1]])
+            ] + t_list_  # Keep tree connected to root at the start
             t_coproduct_forests.append(Forest(t_list_))
 
     return t_coproduct_forests, t_coproduct_trees
+
 
 def _build_coproduct(t, singleton_reduce=True):
     """Build CEM coproduct TensorProductSum from _coproduct_helper output.
@@ -143,19 +154,30 @@ def _build_coproduct(t, singleton_reduce=True):
         cp = zip([x.simplify() for x in f], s)
     return TensorProductSum(tuple((1, x[0], x[1]) for x in cp)).simplify()
 
+
 @cache
 def _coproduct_raw(t):
     """Internal coproduct preserving bullet factors, cached for convolution use."""
     if not isinstance(t, Tree):
-        hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
+        hint = (
+            " The CEM algebra is only defined for non-planar trees."
+            if isinstance(t, PlanarTree)
+            else ""
+        )
         raise TypeError("CEM coproduct expects a Tree, not " + str(type(t)) + "." + hint)
     return _build_coproduct(t, singleton_reduce=False)
 
+
 def coproduct_impl(t):
     if not isinstance(t, Tree):
-        hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
+        hint = (
+            " The CEM algebra is only defined for non-planar trees."
+            if isinstance(t, PlanarTree)
+            else ""
+        )
         raise TypeError("CEM coproduct expects a Tree, not " + str(type(t)) + "." + hint)
     return _build_coproduct(t, singleton_reduce=True)
+
 
 counit = Map(counit_impl)
 counit.__doc__ = """
@@ -171,13 +193,19 @@ The counit :math:`\\varepsilon_{CEM}` of the CEM Hopf algebra.
     print(cem.counit(Tree([[]])))  # Returns 0
 """
 
+
 def _safe_antipode(t):
     if not isinstance(t, Tree):
-        hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
+        hint = (
+            " The CEM algebra is only defined for non-planar trees."
+            if isinstance(t, PlanarTree)
+            else ""
+        )
         raise TypeError("Argument to cem.antipode must be a Tree, not " + str(type(t)) + "." + hint)
     if t.list_repr is not None and len(t.list_repr) == 1:
-        return Tree([]).as_forest_sum() # The single-node tree of every color is the unit
+        return Tree([]).as_forest_sum()  # The single-node tree of every color is the unit
     return antipode_impl(t)
+
 
 antipode = Map(_safe_antipode)
 antipode.__doc__ = """
@@ -193,7 +221,8 @@ The antipode :math:`S_{CEM}` of the CEM Hopf algebra.
     kr.display(cem.antipode(t))
 """
 
-def coproduct(t : Tree) -> TensorProductSum:
+
+def coproduct(t: Tree) -> TensorProductSum:
     """
     The coproduct :math:`\\Delta_{CEM}` of the CEM Hopf algebra.
 
@@ -209,11 +238,18 @@ def coproduct(t : Tree) -> TensorProductSum:
         kr.display(cem.coproduct(t))
     """
     if not isinstance(t, Tree):
-        hint = " The CEM algebra is only defined for non-planar trees." if isinstance(t, PlanarTree) else ""
-        raise TypeError("Argument to cem.coproduct must be a Tree, not " + str(type(t)) + "." + hint)
+        hint = (
+            " The CEM algebra is only defined for non-planar trees."
+            if isinstance(t, PlanarTree)
+            else ""
+        )
+        raise TypeError(
+            "Argument to cem.coproduct must be a Tree, not " + str(type(t)) + "." + hint
+        )
     return coproduct_impl(t)
 
-def map_product(f : Map, g : Map) -> Map:
+
+def map_product(f: Map, g: Map) -> Map:
     """
     Returns the product of maps in the CEM Hopf algebra, defined by
 
@@ -238,10 +274,16 @@ def map_product(f : Map, g : Map) -> Map:
         print(f(Tree([[]])))
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
-        raise TypeError("Arguments in cem.map_product must be of type Map, not " + str(type(f)) + " and " + str(type(g)))
-    return  f ^ g
+        raise TypeError(
+            "Arguments in cem.map_product must be of type Map, not "
+            + str(type(f))
+            + " and "
+            + str(type(g))
+        )
+    return f ^ g
 
-def map_power(f : Map, exponent : int) -> Map:
+
+def map_power(f: Map, exponent: int) -> Map:
     """
     Returns the power of a map in the CEM Hopf algebra, where the product of functions is defined by
 
@@ -270,4 +312,8 @@ def map_power(f : Map, exponent : int) -> Map:
     if not isinstance(exponent, int):
         raise TypeError("exponent must be an int, not " + str(type(exponent)))
 
-    return Map(lambda x: func_power(x, f.func, exponent, _coproduct_raw, counit_impl, antipode_impl, singleton_reduce=True))
+    return Map(
+        lambda x: func_power(
+            x, f.func, exponent, _coproduct_raw, counit_impl, antipode_impl, singleton_reduce=True
+        )
+    )

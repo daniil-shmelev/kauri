@@ -14,8 +14,10 @@
 # =========================================================================
 
 """
-The ``kauri.cem`` sub-package implements the Calaque, Ebrahimi-Fard and Manchon (CEM) :cite:`calaque2011two` Hopf algebra
-:math:`(\\widetilde{H}, \\Delta_{CEM}, \\mu, \\varepsilon_{CEM}, \\bullet, S_{CEM})`, defined as follows.
+The ``kauri.cem`` sub-package implements the Calaque, Ebrahimi-Fard and Manchon (CEM)
+:cite:`calaque2011two` Hopf algebra
+:math:`(\\widetilde{H}, \\Delta_{CEM}, \\mu, \\varepsilon_{CEM}, \\bullet, S_{CEM})`,
+defined as follows.
 
 - :math:`\\widetilde{H}` is the space of non-empty trees, defined as
   :math:`\\widetilde{H} = H / J` where :math:`J` is the ideal
@@ -23,9 +25,10 @@ The ``kauri.cem`` sub-package implements the Calaque, Ebrahimi-Fard and Manchon 
 - The unit is the single-node tree, :math:`\\bullet`.
 - The counit map is defined by :math:`\\varepsilon_{CEM}(\\bullet) = 1`,
   :math:`\\varepsilon_{CEM}(t) = 0` for all :math:`\\bullet \\neq t \\in \\widetilde{H}`.
-- Multiplication :math:`\\mu : \\widetilde{H} \\otimes \\widetilde{H} \\to \\widetilde{H}` is defined as the
-  commutative juxtaposition of two forests.
-- Comultiplication :math:`\\Delta : \\widetilde{H} \\to \\widetilde{H} \\otimes \\widetilde{H}` is defined as
+- Multiplication :math:`\\mu : \\widetilde{H} \\otimes \\widetilde{H} \\to \\widetilde{H}`
+  is defined as the commutative juxtaposition of two forests.
+- Comultiplication :math:`\\Delta : \\widetilde{H} \\to \\widetilde{H} \\otimes \\widetilde{H}`
+  is defined as
 
   .. math::
 
@@ -65,6 +68,6 @@ The ``kauri.cem`` sub-package implements the Calaque, Ebrahimi-Fard and Manchon 
 
 """
 
-from .cem import antipode, counit, coproduct, map_power, map_product
+from .cem import antipode, coproduct, counit, map_power, map_product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "map_product", "map_power"]

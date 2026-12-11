@@ -14,10 +14,8 @@
 # =========================================================================
 import unittest
 
-import sympy
-
 import kauri
-
+import sympy
 
 R = sympy.Rational
 PT = kauri.PlanarTree
@@ -77,13 +75,10 @@ def cfees25_table_values():
         graft(C2, LEAF): R(1, 32),
         graft(two_leaves): -(2 * x + 1) / (64 * (x - 1)),
         C4: R(0),
-        four_leaves: (8 * x**3 + 24 * x**2 + 36 * x - 41)
-        / (6144 * (x - 1) ** 3),
-        graft(LEAF, LEAF, C2): (4 * x**2 + 10 * x + 13)
-        / (768 * (x - 1) ** 2),
+        four_leaves: (8 * x**3 + 24 * x**2 + 36 * x - 41) / (6144 * (x - 1) ** 3),
+        graft(LEAF, LEAF, C2): (4 * x**2 + 10 * x + 13) / (768 * (x - 1) ** 2),
         graft(LEAF, C2, LEAF): -(4 * x + 5) / (384 * (x - 1)),
-        graft(LEAF, two_leaves): ((2 * x + 1) * (x + 2))
-        / (256 * (x - 1) ** 2),
+        graft(LEAF, two_leaves): ((2 * x + 1) * (x + 2)) / (256 * (x - 1) ** 2),
         graft(LEAF, C3): R(0),
         graft(C2, LEAF, LEAF): R(1, 192),
         graft(C2, C2): -R(1, 64) / (2 * x - 1),

@@ -14,7 +14,8 @@
 # =========================================================================
 
 """
-The ``kauri.bck`` sub-package implements the Butcher-Connes-Kreimer (BCK) :cite:`connes1999hopf` Hopf algebra
+The ``kauri.bck`` sub-package implements the Butcher-Connes-Kreimer (BCK)
+:cite:`connes1999hopf` Hopf algebra
 :math:`(H, \\Delta_{BCK}, \\mu, \\varepsilon_{BCK}, \\emptyset, S_{BCK})`, defined as follows.
 
 - :math:`H` is the set of all non-planar rooted trees.
@@ -27,9 +28,11 @@ The ``kauri.bck`` sub-package implements the Butcher-Connes-Kreimer (BCK) :cite:
 
   .. math::
 
-      \\Delta_{BCK}(t) = t \\otimes \\emptyset + \\emptyset \\otimes t + \\sum_{s \\subset t} [t \\setminus s] \\otimes s
+      \\Delta_{BCK}(t) = t \\otimes \\emptyset + \\emptyset \\otimes t
+      + \\sum_{s \\subset t} [t \\setminus s] \\otimes s
 
-  where the sum runs over all proper rooted subtrees :math:`s` of :math:`t`, and :math:`[t \\setminus s]`
+  where the sum runs over all proper rooted subtrees :math:`s` of :math:`t`,
+  and :math:`[t \\setminus s]`
   is the forest of all trees remaining after erasing :math:`s` from :math:`t`.
 - The antipode :math:`S_{BCK}` is defined by :math:`S_{BCK}(\\bullet) = -\\bullet` and
 
@@ -38,6 +41,6 @@ The ``kauri.bck`` sub-package implements the Butcher-Connes-Kreimer (BCK) :cite:
       S_{BCK}(t) = -t - \\sum_{s \\subset t} S_{BCK}([t \\setminus s]) \\, s.
 """
 
-from .bck import antipode, counit, coproduct, map_power, map_product
+from .bck import antipode, coproduct, counit, map_power, map_product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "map_product", "map_power"]

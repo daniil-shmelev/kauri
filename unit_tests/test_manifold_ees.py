@@ -2,17 +2,17 @@
 CF methods, and symbolic order-condition generation."""
 
 import unittest
+
 import sympy
-
-from kauri.trees import PlanarTree, NoncommutativeForest, OrderedForest, EMPTY_PLANAR_TREE
-from kauri.maps import exact_weights, Map
-from kauri.gentrees import planar_trees_of_order
-from kauri.rk import rk_symbolic_weight, rk_order_cond, RK
+from kauri import EES25, EES27, euler, rk4
 from kauri.cf import CFMethod
-from kauri import EES25, EES27, rk4, euler
-
+from kauri.gentrees import planar_trees_of_order
+from kauri.maps import Map, exact_weights
+from kauri.rk import rk_order_cond, rk_symbolic_weight
+from kauri.trees import EMPTY_PLANAR_TREE, NoncommutativeForest, PlanarTree
 
 # ── Phase A: PlanarTree.factorial / sigma / density ──────────────────────
+
 
 class TestPhaseA(unittest.TestCase):
     def test_factorial(self):
@@ -39,11 +39,12 @@ class TestPhaseA(unittest.TestCase):
 
     def test_exact_weights_on_planar(self):
         self.assertAlmostEqual(exact_weights(PlanarTree([[]])), 0.5)
-        self.assertAlmostEqual(exact_weights(PlanarTree([[], []])), 1. / 3)
-        self.assertAlmostEqual(exact_weights(PlanarTree([[[]]])), 1. / 6)
+        self.assertAlmostEqual(exact_weights(PlanarTree([[], []])), 1.0 / 3)
+        self.assertAlmostEqual(exact_weights(PlanarTree([[[]]])), 1.0 / 6)
 
 
 # ── Phase B: RK on ordered trees ────────────────────────────────────────
+
 
 class TestPhaseB(unittest.TestCase):
     def test_symbolic_weight_on_planar(self):
@@ -74,6 +75,7 @@ class TestPhaseB(unittest.TestCase):
 
 
 # ── Phase C: CFMethod ───────────────────────────────────────────────────
+
 
 class TestPhaseC(unittest.TestCase):
     def _ees25_params(self):
@@ -113,9 +115,11 @@ class TestPhaseC(unittest.TestCase):
 
 # ── Phase D: Symbolic order conditions ──────────────────────────────────
 
+
 class TestPhaseD(unittest.TestCase):
     def test_symbolic_lb_character_j1(self):
         from kauri.manifold_ees import symbolic_cf_params, symbolic_lb_character
+
         a, betas = symbolic_cf_params(3, 1, explicit=True)
         t = PlanarTree([[]])
         val = symbolic_lb_character(t, a, betas, 3, 1)
@@ -123,17 +127,18 @@ class TestPhaseD(unittest.TestCase):
         expected = rk_symbolic_weight(t, 3, explicit=True)
         # Substitute: beta00->b0, beta01->b1, beta02->b2
         mapping = {
-            sympy.Symbol('beta00'): sympy.Symbol('b0'),
-            sympy.Symbol('beta01'): sympy.Symbol('b1'),
-            sympy.Symbol('beta02'): sympy.Symbol('b2'),
+            sympy.Symbol("beta00"): sympy.Symbol("b0"),
+            sympy.Symbol("beta01"): sympy.Symbol("b1"),
+            sympy.Symbol("beta02"): sympy.Symbol("b2"),
         }
         self.assertEqual(sympy.expand(val.subs(mapping) - expected), 0)
 
     def test_forward_conditions_count(self):
         from kauri.manifold_ees import generate_conditions
+
         result = generate_conditions(2, 3, s=3, J=1, explicit=True)
         # Order 1: 1 tree -> 1 condition; Order 2: 1 tree -> 1 condition
-        self.assertEqual(len(result['forward']), 2)
+        self.assertEqual(len(result["forward"]), 2)
 
     def test_ees25_satisfies_conditions(self):
         """EES25 was designed under the NCK convention to have
@@ -141,46 +146,52 @@ class TestPhaseD(unittest.TestCase):
         used by :func:`generate_conditions`, its antisymmetric order is
         3 — still a valid forward-order-2 / antisymmetric-order-3 method."""
         from kauri.manifold_ees import generate_conditions, verify_conditions
+
         result = generate_conditions(2, 3, s=3, J=1, explicit=True)
         subs = {
-            sympy.Symbol('a10'): sympy.Rational(1, 2),
-            sympy.Symbol('a20'): 0,
-            sympy.Symbol('a21'): 1,
-            sympy.Symbol('beta00'): sympy.Rational(1, 4),
-            sympy.Symbol('beta01'): sympy.Rational(1, 2),
-            sympy.Symbol('beta02'): sympy.Rational(1, 4),
+            sympy.Symbol("a10"): sympy.Rational(1, 2),
+            sympy.Symbol("a20"): 0,
+            sympy.Symbol("a21"): 1,
+            sympy.Symbol("beta00"): sympy.Rational(1, 4),
+            sympy.Symbol("beta01"): sympy.Rational(1, 2),
+            sympy.Symbol("beta02"): sympy.Rational(1, 4),
         }
-        ok, idx, resid = verify_conditions(result['all'], subs)
+        ok, idx, resid = verify_conditions(result["all"], subs)
         self.assertTrue(ok, msg=f"Condition {idx} failed: {resid}")
 
     def test_mathematica_export(self):
         from kauri.manifold_ees import generate_conditions, mathematica_export
+
         result = generate_conditions(1, 1, s=2, J=1, explicit=True)
-        code = mathematica_export(result['forward'])
+        code = mathematica_export(result["forward"])
         self.assertIn("== 0", code)
 
     def test_groebner_basis(self):
         from kauri.manifold_ees import generate_conditions, groebner_basis
+
         result = generate_conditions(1, 1, s=2, J=1, explicit=True)
-        if result['forward']:
-            gb = groebner_basis(result['forward'])
+        if result["forward"]:
+            gb = groebner_basis(result["forward"])
             self.assertIsNotNone(gb)
 
 
 # ── EES character verification ─────────────────────────────────────────
 
+
 class TestVerifyEESCharacter(unittest.TestCase):
     def test_counit_satisfies_ees(self):
         """The counit satisfies the EES (odd) condition up to order 5."""
         from kauri.manifold_ees import verify_ees_character
+
         counit = Map(lambda tree: 1 if tree == EMPTY_PLANAR_TREE else 0)
         self.assertTrue(verify_ees_character(counit, 5))
 
     def test_constant_map_fails_ees(self):
         """A constant map violates the EES condition."""
         from kauri.manifold_ees import verify_ees_character
+
         self.assertFalse(verify_ees_character(Map(lambda tree: 1), 3))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

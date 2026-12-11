@@ -23,23 +23,24 @@ The core operation implemented here is the ordered-forest coaction
 This is the LB-series analogue of ordinary B-series substitution used by
 the reused-stage CF methods.
 """
+
 from __future__ import annotations
 
 from collections import Counter
-from functools import lru_cache
+from functools import cache
 from itertools import permutations, product
 
+from .generic_algebra import mkw_apply, mkw_base_char_func
 from .maps import Map
+from .mkw.mkw import (
+    _as_basis_aware_map,
+    _basis_aware_func,
+)
 from .trees import (
     EMPTY_ORDERED_FOREST,
     ForestSum,
     OrderedForest,
     PlanarTree,
-)
-from .generic_algebra import mkw_apply, mkw_base_char_func
-from .mkw.mkw import (
-    _as_basis_aware_map,
-    _basis_aware_func,
 )
 
 
@@ -86,11 +87,7 @@ def _set_partitions(items: tuple[int, ...]):
     for partition in _set_partitions(rest):
         yield (frozenset((first,)),) + partition
         for i, block in enumerate(partition):
-            yield (
-                partition[:i]
-                + (frozenset((*block, first)),)
-                + partition[i + 1 :]
-            )
+            yield (partition[:i] + (frozenset((*block, first)),) + partition[i + 1 :])
 
 
 def _block_roots(block: frozenset[int], records) -> tuple[int, ...]:
@@ -121,10 +118,7 @@ def _is_admissible_block(block: frozenset[int], records, root_ids) -> bool:
         children = records[vertex]["children"]
         for index, child in enumerate(children):
             if child in block:
-                if any(
-                    right_child not in block
-                    for right_child in children[index + 1 :]
-                ):
+                if any(right_child not in block for right_child in children[index + 1 :]):
                     return False
     return True
 
@@ -134,9 +128,7 @@ def _induced_forest(block: frozenset[int], records) -> OrderedForest:
 
     def build_tree(vertex: int) -> PlanarTree:
         children = [
-            build_tree(child).list_repr
-            for child in records[vertex]["children"]
-            if child in block
+            build_tree(child).list_repr for child in records[vertex]["children"] if child in block
         ]
         return PlanarTree(tuple(children) + (0,))
 
@@ -156,9 +148,7 @@ def _quotient_forests(
     root_ids,
 ) -> Counter:
     block_of = {
-        vertex: block_index
-        for block_index, block in enumerate(partition)
-        for vertex in block
+        vertex: block_index for block_index, block in enumerate(partition) for vertex in block
     }
     parent_of: dict[int, int | None] = {}
     attachment_site: dict[int, int | None] = {}
@@ -203,26 +193,24 @@ def _quotient_forests(
             )
         )
 
+    def build_tree(block_index: int, order_by_parent: dict) -> PlanarTree:
+        children = [
+            build_tree(child_index, order_by_parent).list_repr
+            for child_index in order_by_parent[block_index]
+        ]
+        return PlanarTree(tuple(children) + (0,))
+
     out = Counter()
     for selected_orders in product(*(orders for _, orders in choices)):
-        order_by_parent = {
-            parent: order
-            for (parent, _), order in zip(choices, selected_orders)
-        }
-
-        def build_tree(block_index: int) -> PlanarTree:
-            children = [
-                build_tree(child_index).list_repr
-                for child_index in order_by_parent[block_index]
-            ]
-            return PlanarTree(tuple(children) + (0,))
-
-        roots = tuple(build_tree(block_index) for block_index in order_by_parent[None])
+        order_by_parent = {parent: order for (parent, _), order in zip(choices, selected_orders)}
+        roots = tuple(
+            build_tree(block_index, order_by_parent) for block_index in order_by_parent[None]
+        )
         out[_forest_from_trees(roots)] += 1
     return out
 
 
-@lru_cache(maxsize=None)
+@cache
 def delta_w_terms(forest: OrderedForest):
     """Return terms of the ordered-forest contraction coaction ``Delta_W``.
 
@@ -239,18 +227,10 @@ def delta_w_terms(forest: OrderedForest):
     vertices = tuple(range(len(records)))
     for partition in _set_partitions(vertices):
         ordered_partition = tuple(sorted(partition, key=lambda block: min(block)))
-        if not all(
-            _is_admissible_block(block, records, root_ids)
-            for block in ordered_partition
-        ):
+        if not all(_is_admissible_block(block, records, root_ids) for block in ordered_partition):
             continue
-        left_factors = tuple(
-            _induced_forest(block, records)
-            for block in ordered_partition
-        )
-        for right_forest, coeff in _quotient_forests(
-            ordered_partition, records, root_ids
-        ).items():
+        left_factors = tuple(_induced_forest(block, records) for block in ordered_partition)
+        for right_forest, coeff in _quotient_forests(ordered_partition, records, root_ids).items():
             terms.append((coeff, left_factors, right_forest))
     return tuple(terms)
 
@@ -287,9 +267,7 @@ def frozen_exponential_character(weight) -> Map:
     return _as_basis_aware_map(
         mkw_base_char_func(
             lambda tree, coeff=weight: (
-                1
-                if tree.list_repr is None
-                else (coeff if len(tree.list_repr) == 1 else 0)
+                1 if tree.list_repr is None else (coeff if len(tree.list_repr) == 1 else 0)
             )
         )
     )

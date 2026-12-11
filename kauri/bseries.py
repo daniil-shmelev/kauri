@@ -27,8 +27,9 @@ Given a weights function :math:`\\varphi`, the associated truncated B-Series is
 
     B_h(\\varphi, y_0) := \\sum_{|t| \\leq n} \\frac{h^{|t|}}{\\sigma(t)} \\varphi(t) F(t)(y_0),
 
-where the sum runs over all trees of order at most :math:`n`, :math:`\\sigma(t)` is the symmetry factor
-of a tree, and :math:`F(t)(y_0)` are the elementary differentials, defined recursively on trees by:
+where the sum runs over all trees of order at most :math:`n`, :math:`\\sigma(t)` is the symmetry
+factor of a tree, and :math:`F(t)(y_0)` are the elementary differentials, defined recursively on
+trees by:
 
 .. math::
 
@@ -56,8 +57,8 @@ the Euler and RK4 schemes:
     bs1 = kr.BSeries(y, f, kr.euler.elementary_weights_map(), 5)
     bs2 = kr.BSeries(y, f, kr.rk4.elementary_weights_map(), 5)
 
-At the level of the underlying characters, the composition of two B-series is given by the BCK product
-of the characters, so one can get the composition by doing
+At the level of the underlying characters, the composition of two B-series is given by the BCK
+product of the characters, so one can get the composition by doing
 
 .. code-block:: python
 
@@ -78,24 +79,26 @@ and the symmetric-adjoint method is given by
 where `kr.sign` is the :class:`Map` sending `t` to `(-1)^|t| * t`.
 
 """
+
 from __future__ import annotations
+
 import itertools
 from functools import cache
-from typing import Union
 
 try:
     import sympy as sp
 except ImportError:
     sp = None
 
-from kauri import Tree, trees_up_to_order, Map
-from kauri.trees import _is_scalar
+from .gentrees import trees_up_to_order
+from .maps import Map
+from .trees import Tree, _is_scalar
+
 
 def _require_sympy():
     if sp is None:
-        raise ImportError(
-            "B-series requires sympy. Install with: pip install kauri[full]"
-        )
+        raise ImportError("B-series requires sympy. Install with: pip install kauri[full]")
+
 
 def _check_f_y(f, y):
     # Checks that f and y are correctly specified
@@ -107,31 +110,39 @@ def _check_f_y(f, y):
 
     # Make sure f, y are vectors of the same dimensions
     if not (f.shape[1] == 1 and y.shape[1] == 1 and f.shape[0] == y.shape[0]):
-        raise ValueError("""f, y must be column vectors, both of shape (d, 1) for some d.
-            Instead, got f of shape """ + str(f.shape) + " and y of shape " + str(y.shape))
+        raise ValueError(
+            """f, y must be column vectors, both of shape (d, 1) for some d.
+            Instead, got f of shape """
+            + str(f.shape)
+            + " and y of shape "
+            + str(y.shape)
+        )
 
     # Make sure f is in terms of y and nothing else
     allowed_symbols = set(y)
     f_symbols = set().union(*(expr.free_symbols for expr in f))
     if not f_symbols <= allowed_symbols:
-        raise ValueError("""The vector field f contains unknown symbols which are not contained in y.
-            If these are constants, please add them to the ODE with a derivative of 0. If these represent
-            time, please add them to the ODE with a derivative of 1.""")
+        raise ValueError(
+            "The vector field f contains unknown symbols which are not contained in y. "
+            "If these are constants, please add them to the ODE with a derivative of 0. "
+            "If these represent time, please add them to the ODE with a derivative of 1."
+        )
+
 
 @cache
-def _elementary_differential(tree : Tree,
-                             f : sp.ImmutableDenseMatrix,
-                             y_vars : sp.ImmutableDenseMatrix):
+def _elementary_differential(
+    tree: Tree, f: sp.ImmutableDenseMatrix, y_vars: sp.ImmutableDenseMatrix
+):
     if tree.list_repr is None:
-        return y_vars # y
+        return y_vars  # y
     if len(tree.list_repr) == 1:
-        return f # f(y)
+        return f  # f(y)
 
     # tree = [t_1, ..., t_k], sub_diffs = [F(t_1), ..., F(t_k)]
     sub_diffs = tuple(_elementary_differential(subtree, f, y_vars) for subtree in tree.unjoin())
 
-    # Now compute f^(k) (F(t_1), ..., F(t_k))
-    # which equals \sum_{i_j = 1,...,d} F(t_1)_{i_1} ... F(t_k)_{i_k} ( d^k f / dy_{i_1} ... dy_{i_k} )
+    # Now compute f^(k)(F(t_1), ..., F(t_k)) =
+    #   \sum_{i_j=1..d} F(t_1)_{i_1} ... F(t_k)_{i_k} (d^k f / dy_{i_1} ... dy_{i_k})
     result = sp.zeros(*sp.shape(y_vars))
     dim = len(y_vars)
     k = len(tree.list_repr) - 1
@@ -149,10 +160,8 @@ def _elementary_differential(tree : Tree,
 
     return result
 
-def elementary_differential(tree : Tree,
-                            f : sp.Matrix,
-                            y : sp.Matrix
-                            ) -> sp.Matrix:
+
+def elementary_differential(tree: Tree, f: sp.Matrix, y: sp.Matrix) -> sp.Matrix:
     """
     Returns the elementary differential of a vector field.
     These are defined recursively on trees by:
@@ -238,7 +247,7 @@ class BSeries:
         print(bs([1], 0.1)) # Evaluate the B-Series at y = [1], h = 0.1
     """
 
-    def __init__(self, y, f, weights : Map, order : int):
+    def __init__(self, y, f, weights: Map, order: int):
         _require_sympy()
         if not isinstance(weights, Map):
             raise TypeError("weights must be a Map, not " + str(type(weights)))
@@ -251,17 +260,23 @@ class BSeries:
 
         self.f = f
         self.y = y
-        self.f_imm = sp.ImmutableDenseMatrix(f) #Immutable for cache in elementary_differential
-        self.y_imm = sp.ImmutableDenseMatrix(y) #Immutable for cache in elementary_differential
-        self.h = sp.symbols('h')
+        self.f_imm = sp.ImmutableDenseMatrix(f)  # Immutable for cache in elementary_differential
+        self.y_imm = sp.ImmutableDenseMatrix(y)  # Immutable for cache in elementary_differential
+        self.h = sp.symbols("h")
         self.order = order
         self.weights = weights
         self.dim = len(y)
         self.symbolic_expr = sp.zeros(*sp.shape(y))
         for t in trees_up_to_order(order):
-            self.symbolic_expr = self.symbolic_expr + self.h ** t.nodes() * weights(t) * _elementary_differential(t, self.f_imm, self.y_imm) / t.sigma()
+            self.symbolic_expr = (
+                self.symbolic_expr
+                + self.h ** t.nodes()
+                * weights(t)
+                * _elementary_differential(t, self.f_imm, self.y_imm)
+                / t.sigma()
+            )
 
-    def __call__(self, y : list, h : Union[int, float]) -> list:
+    def __call__(self, y: list, h: int | float) -> list:
         """
         Evaluates the B-series at the given values for y and h.
 
@@ -276,7 +291,12 @@ class BSeries:
         if not isinstance(y, list):
             raise ValueError("y must be a list, not " + str(type(y)))
         if len(y) != self.dim:
-            raise ValueError("List of values for y is of incorrect length. Expected " + str(self.dim) + " got " + str(len(y)))
+            raise ValueError(
+                "List of values for y is of incorrect length. Expected "
+                + str(self.dim)
+                + " got "
+                + str(len(y))
+            )
         if not _is_scalar(h):
             raise ValueError("h must be a numeric scalar, not " + str(type(h)))
 
@@ -295,32 +315,3 @@ class BSeries:
 
     def __repr__(self):
         return repr(self.symbolic_expr)
-
-    # def __and__(self, other : 'BSeries') -> 'BSeries':
-    #     """
-    #     Returns the composition of two B-Series, assuming they are with respect
-    #     to the same variables and vector field. That is, given two B-Series:
-    #
-    #     .. math::
-    #
-    #         B_h(\\varphi, y_0) := \\sum_{|t| \\leq n} \\frac{h^{|t|}}{\\sigma(t)} \\varphi(t) F(t)(y_0),
-    #
-    #     .. math::
-    #
-    #         B_h(\\psi, y_0) := \\sum_{|t| \\leq n} \\frac{h^{|t|}}{\\sigma(t)} \\psi(t) F(t)(y_0),
-    #
-    #     returns their composition :math:`B_h(\\psi, B_h(\\varphi, y_0)) = B_h(\\varphi * \\psi, y_0)`,
-    #     where the product is the BCK product of characters. The truncation order of the resulting B-series
-    #     is the minimum of the truncation orders of the original two.
-    #
-    #     :param other: other
-    #     :type other: BSeries
-    #     """
-    #     if not isinstance(other, BSeries):
-    #         raise TypeError("Cannot multiply BSeries and object of type " + str(type(other)))
-    #     if self.y != other.y:
-    #         raise ValueError("Cannot compose B-Series: symbolic variables y of the two series do not match")
-    #     if self.f != other.f:
-    #         raise ValueError("Cannot compose B-Series: vector fields of the two series do not match")
-    #
-    #     return BSeries(self.y, self.f, self.weights * other.weights, min(self.order, other.order))

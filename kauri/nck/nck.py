@@ -28,18 +28,26 @@ The non-commutative concatenation product means the antipode is an
 **anti-homomorphism** rather than a homomorphism; the public
 :func:`antipode` therefore uses ``anti=True`` to reverse forest order.
 """
+
 from functools import cache
 from itertools import product as iter_product
 
+from ..generic_algebra import anti_forest_apply, func_power, func_product
 from ..maps import Map
-from ..trees import (Tree, PlanarTree, NoncommutativeForest, OrderedForest, ForestSum,
-                     TensorProductSum, EMPTY_ORDERED_FOREST)
-from ..generic_algebra import forest_apply, func_product, func_power, anti_forest_apply
-
+from ..trees import (
+    EMPTY_ORDERED_FOREST,
+    ForestSum,
+    NoncommutativeForest,
+    OrderedForest,
+    PlanarTree,
+    TensorProductSum,
+    Tree,
+)
 
 # ---------------------------------------------------------------------------
 # Counit
 # ---------------------------------------------------------------------------
+
 
 def counit_impl(t):
     return 1 if t.list_repr is None else 0
@@ -49,18 +57,24 @@ def counit_impl(t):
 # Coproduct
 # ---------------------------------------------------------------------------
 
+
 @cache
 def coproduct_impl(t):
     if not isinstance(t, PlanarTree):
         raise TypeError(
             f"Argument to nck.coproduct must be a PlanarTree, not {type(t)}. "
-            "For non-planar trees, use bck.coproduct instead.")
+            "For non-planar trees, use bck.coproduct instead."
+        )
     if t.list_repr is None:
         return TensorProductSum(((1, EMPTY_ORDERED_FOREST, EMPTY_ORDERED_FOREST),))
 
     if len(t.list_repr) == 1:
-        return TensorProductSum(((1, EMPTY_ORDERED_FOREST, t.as_ordered_forest()),
-                (1, t.as_ordered_forest(), EMPTY_ORDERED_FOREST)))
+        return TensorProductSum(
+            (
+                (1, EMPTY_ORDERED_FOREST, t.as_ordered_forest()),
+                (1, t.as_ordered_forest(), EMPTY_ORDERED_FOREST),
+            )
+        )
 
     root_color = t.list_repr[-1]
     children = [PlanarTree(rep) for rep in t.list_repr[:-1]]
@@ -90,6 +104,7 @@ def coproduct_impl(t):
 # ---------------------------------------------------------------------------
 # Antipode
 # ---------------------------------------------------------------------------
+
 
 def _forest_sum_mul_tree(fs, tree):
     """Multiply a ForestSum on the right by a PlanarTree (ordered concatenation)."""
@@ -141,11 +156,15 @@ The counit :math:`\\varepsilon` of the NCK Hopf algebra.
     print(nck.counit(PlanarTree([])))  # Returns 0
 """
 
+
 def _safe_antipode(t):
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use bck.antipode instead." if isinstance(t, Tree) else ""
-        raise TypeError("Argument to nck.antipode must be a PlanarTree, not " + str(type(t)) + "." + hint)
+        raise TypeError(
+            "Argument to nck.antipode must be a PlanarTree, not " + str(type(t)) + "." + hint
+        )
     return antipode_impl(t)
+
 
 antipode = Map(_safe_antipode, anti=True)
 antipode.__doc__ = """
@@ -183,7 +202,9 @@ def coproduct(t: PlanarTree) -> TensorProductSum:
     """
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use bck.coproduct instead." if isinstance(t, Tree) else ""
-        raise TypeError("Argument to nck.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint)
+        raise TypeError(
+            "Argument to nck.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint
+        )
     return coproduct_impl(t)
 
 
@@ -219,8 +240,12 @@ def map_product(f: Map, g: Map) -> Map:
         print(g(PlanarTree([[]])))
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
-        raise TypeError("Arguments in nck.map_product must be of type Map, not "
-                        + str(type(f)) + " and " + str(type(g)))
+        raise TypeError(
+            "Arguments in nck.map_product must be of type Map, not "
+            + str(type(f))
+            + " and "
+            + str(type(g))
+        )
     return Map(lambda t: func_product(t, f.func, g.func, coproduct_impl, anti1=f.anti))
 
 
@@ -251,4 +276,8 @@ def map_power(f: Map, exponent: int) -> Map:
         raise TypeError("f must be a Map, not " + str(type(f)))
     if not isinstance(exponent, int):
         raise TypeError("exponent must be an int, not " + str(type(exponent)))
-    return Map(lambda t: func_power(t, f.func, exponent, coproduct_impl, counit_impl, antipode_impl, anti1=f.anti))
+    return Map(
+        lambda t: func_power(
+            t, f.func, exponent, coproduct_impl, counit_impl, antipode_impl, anti1=f.anti
+        )
+    )
