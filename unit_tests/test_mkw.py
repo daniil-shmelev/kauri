@@ -10,14 +10,25 @@ References:
 """
 
 import unittest
-from kauri.trees import (PlanarTree, OrderedForest, ForestSum,
-                         TensorProductSum, EMPTY_PLANAR_TREE, EMPTY_ORDERED_FOREST)
-from kauri.maps import Map
-from kauri.gentrees import planar_trees_of_order
+
 import kauri.mkw as mkw
 import kauri.nck as nck
-from kauri.mkw.mkw import (shuffle_forests, _shuffle_forestsum_with_forest,
-                           _forest_antipode, coproduct_impl, antipode_impl)
+from kauri.gentrees import planar_trees_of_order
+from kauri.maps import Map
+from kauri.mkw.mkw import (
+    _forest_antipode,
+    _shuffle_forestsum_with_forest,
+    antipode_impl,
+    coproduct_impl,
+    shuffle_forests,
+)
+from kauri.trees import (
+    EMPTY_ORDERED_FOREST,
+    EMPTY_PLANAR_TREE,
+    ForestSum,
+    OrderedForest,
+    PlanarTree,
+)
 
 PT = PlanarTree
 bullet = PT([])
@@ -29,7 +40,6 @@ asym_tree = PT([[], [[]]])
 
 
 class ShuffleProductTests(unittest.TestCase):
-
     def test_shuffle_empty_left(self):
         """shuffle(empty, F) = F."""
         f = OrderedForest((bullet, chain2))
@@ -90,8 +100,8 @@ class ShuffleProductTests(unittest.TestCase):
 
     def test_shuffle_term_count(self):
         """shuffle of (m) and (n) forests has C(m+n, m) terms before simplification."""
-        f1 = OrderedForest((bullet, chain2))   # 2 trees
-        f2 = OrderedForest((cherry,))          # 1 tree
+        f1 = OrderedForest((bullet, chain2))  # 2 trees
+        f2 = OrderedForest((cherry,))  # 1 tree
         result = shuffle_forests(f1, f2)
         # C(3,2) = 3 interleavings, all distinct since trees differ
         self.assertEqual(len(result.term_list), 3)
@@ -103,7 +113,6 @@ class ShuffleProductTests(unittest.TestCase):
 
 
 class CoproductTests(unittest.TestCase):
-
     def test_coproduct_empty(self):
         """Delta(empty) = empty tensor empty."""
         cp = mkw.coproduct(EMPTY_PLANAR_TREE)
@@ -125,10 +134,14 @@ class CoproductTests(unittest.TestCase):
         for t in [bullet, chain2, chain3]:
             mkw_cp = mkw.coproduct(t)
             nck_cp = nck.coproduct(t)
-            mkw_terms = sorted([(c, l.tree_list, r.tree_list) for c, l, r in mkw_cp],
-                               key=str)
-            nck_terms = sorted([(c, l.tree_list, r.tree_list) for c, l, r in nck_cp],
-                               key=str)
+            mkw_terms = sorted(
+                [(c, left.tree_list, right.tree_list) for c, left, right in mkw_cp],
+                key=str,
+            )
+            nck_terms = sorted(
+                [(c, left.tree_list, right.tree_list) for c, left, right in nck_cp],
+                key=str,
+            )
             self.assertEqual(mkw_terms, nck_terms, msg=repr(t.list_repr))
 
     def test_coproduct_cherry_differs_from_nck(self):
@@ -144,24 +157,24 @@ class CoproductTests(unittest.TestCase):
         # Both have 4 terms
         self.assertEqual(len(mkw_cp), len(nck_cp))
         # MKW: (bullet,bullet) x bullet has coeff 1 (same-vertex prefix, no shuffle)
-        for c, l, r in mkw_cp:
-            trees = [t for t in l.tree_list if t.list_repr is not None]
-            if len(trees) == 2 and r[0] == bullet:
+        for c, left, right in mkw_cp:
+            trees = [t for t in left.tree_list if t.list_repr is not None]
+            if len(trees) == 2 and right[0] == bullet:
                 self.assertEqual(c, 1)
         # NCK: also coeff 1 on (bullet,bullet) x bullet
-        for c, l, r in nck_cp:
-            trees = [t for t in l.tree_list if t.list_repr is not None]
-            if len(trees) == 2 and r[0] == bullet:
+        for c, left, right in nck_cp:
+            trees = [t for t in left.tree_list if t.list_repr is not None]
+            if len(trees) == 2 and right[0] == bullet:
                 self.assertEqual(c, 1)
         # MKW has 1·• ⊗ [[]] but NCK has 2·• ⊗ [[]]
-        for c, l, r in mkw_cp:
-            trees = [t for t in l.tree_list if t.list_repr is not None]
-            right_tree = r[0]
+        for c, left, right in mkw_cp:
+            trees = [t for t in left.tree_list if t.list_repr is not None]
+            right_tree = right[0]
             if len(trees) == 1 and trees[0] == bullet and right_tree == PlanarTree([[]]):
                 self.assertEqual(c, 1)
-        for c, l, r in nck_cp:
-            trees = [t for t in l.tree_list if t.list_repr is not None]
-            right_tree = r[0]
+        for c, left, right in nck_cp:
+            trees = [t for t in left.tree_list if t.list_repr is not None]
+            right_tree = right[0]
             if len(trees) == 1 and trees[0] == bullet and right_tree == PlanarTree([[]]):
                 self.assertEqual(c, 2)
 
@@ -170,10 +183,14 @@ class CoproductTests(unittest.TestCase):
         # B+(bullet, chain2) — children differ
         mkw_cp = mkw.coproduct(asym_tree)
         nck_cp = nck.coproduct(asym_tree)
-        mkw_terms = sorted([(c, l.tree_list, r.tree_list) for c, l, r in mkw_cp],
-                           key=str)
-        nck_terms = sorted([(c, l.tree_list, r.tree_list) for c, l, r in nck_cp],
-                           key=str)
+        mkw_terms = sorted(
+            [(c, left.tree_list, right.tree_list) for c, left, right in mkw_cp],
+            key=str,
+        )
+        nck_terms = sorted(
+            [(c, left.tree_list, right.tree_list) for c, left, right in nck_cp],
+            key=str,
+        )
         self.assertNotEqual(mkw_terms, nck_terms)
 
 
@@ -191,7 +208,7 @@ class CoassociativityTests(unittest.TestCase):
     def _coassoc_check(self, t):
         """Check convolution associativity on a single tree.
         Uses LB characters from predefined CF methods."""
-        from kauri import lie_euler, lie_midpoint, cfree_rk3
+        from kauri import cfree_rk3, lie_euler, lie_midpoint
 
         f = lie_euler.lb_character()
         g = lie_midpoint.lb_character()
@@ -203,8 +220,9 @@ class CoassociativityTests(unittest.TestCase):
         fg_h = mkw.map_product(fg, h)
         f_gh = mkw.map_product(f, gh)
 
-        self.assertAlmostEqual(fg_h(t), f_gh(t), places=10,
-                               msg=f"Coassociativity failed for {t.list_repr}")
+        self.assertAlmostEqual(
+            fg_h(t), f_gh(t), places=10, msg=f"Coassociativity failed for {t.list_repr}"
+        )
 
     def test_coassociativity_order_1(self):
         for t in planar_trees_of_order(1):
@@ -224,7 +242,6 @@ class CoassociativityTests(unittest.TestCase):
 
 
 class AntipodeTests(unittest.TestCase):
-
     def test_antipode_bullet(self):
         """S(bullet) = -bullet."""
         result = mkw.antipode(bullet)
@@ -257,8 +274,7 @@ class AntipodeTests(unittest.TestCase):
             expected = EMPTY_ORDERED_FOREST.as_forest_sum()
         else:
             expected = ForestSum(())  # zero
-        self.assertEqual(result, expected,
-                         msg=f"Antipode axiom failed for {t.list_repr}")
+        self.assertEqual(result, expected, msg=f"Antipode axiom failed for {t.list_repr}")
 
     def test_antipode_axiom_order_1(self):
         for t in planar_trees_of_order(1):
@@ -298,8 +314,9 @@ class ConvolutionTests(unittest.TestCase):
         nck_fg = nck.map_product(f, g)
         ladders = [PT([]), PT([[]]), PT([[[]]]), PT([[[[]]]]), PT([[[[[]]]]])]
         for t in ladders:
-            self.assertAlmostEqual(mkw_fg(t), nck_fg(t), places=10,
-                                   msg=f"MKW/NCK disagree on ladder {t.list_repr}")
+            self.assertAlmostEqual(
+                mkw_fg(t), nck_fg(t), places=10, msg=f"MKW/NCK disagree on ladder {t.list_repr}"
+            )
 
     def test_mkw_disagrees_with_nck_on_non_ladders(self):
         """On trees with identical-type siblings, MKW and NCK convolutions
@@ -310,8 +327,12 @@ class ConvolutionTests(unittest.TestCase):
         mkw_fg = mkw.map_product(f, g)
         nck_fg = nck.map_product(f, g)
         # cherry is the simplest tree where the coproducts differ
-        self.assertNotAlmostEqual(mkw_fg(cherry), nck_fg(cherry), places=6,
-            msg="MKW and NCK convolutions should differ on cherry")
+        self.assertNotAlmostEqual(
+            mkw_fg(cherry),
+            nck_fg(cherry),
+            places=6,
+            msg="MKW and NCK convolutions should differ on cherry",
+        )
 
     def test_map_power_inverse(self):
         """f^(-1) * f = counit for scalar-valued f."""
@@ -320,12 +341,10 @@ class ConvolutionTests(unittest.TestCase):
         product = mkw.map_product(f_inv, f)
         for n in range(1, 4):
             for t in planar_trees_of_order(n):
-                self.assertAlmostEqual(product(t), mkw.counit(t), places=10,
-                                       msg=repr(t.list_repr))
+                self.assertAlmostEqual(product(t), mkw.counit(t), places=10, msg=repr(t.list_repr))
 
 
 class CounitTests(unittest.TestCase):
-
     def test_counit_empty(self):
         self.assertEqual(mkw.counit(EMPTY_PLANAR_TREE), 1)
 
@@ -343,21 +362,21 @@ class CounitTests(unittest.TestCase):
 OF = OrderedForest
 
 # Additional tree definitions for reference tests
-chain4   = PT([[[[]]]])
+chain4 = PT([[[[]]]])
 b_cherry = PT([[[], []]])
-b_bc2    = PT([[], [[]]])
-b_c2b    = PT([[[]], []])
-b_bbb    = PT([[], [], []])
+b_bc2 = PT([[], [[]]])
+b_c2b = PT([[[]], []])
+b_bbb = PT([[], [], []])
 
 # Shorthand list_reprs for expected dicts
-B   = bullet.list_repr
-C2  = chain2.list_repr
-C3  = chain3.list_repr
-CH  = cherry.list_repr
-C4  = chain4.list_repr
-BC  = b_cherry.list_repr
-BB  = b_bc2.list_repr
-CB  = b_c2b.list_repr
+B = bullet.list_repr
+C2 = chain2.list_repr
+C3 = chain3.list_repr
+CH = cherry.list_repr
+C4 = chain4.list_repr
+BC = b_cherry.list_repr
+BB = b_bc2.list_repr
+CB = b_c2b.list_repr
 BBB = b_bbb.list_repr
 
 
@@ -365,8 +384,7 @@ def _fs_dict(fs):
     """Convert ForestSum to {forest_key: coeff} dict for comparison."""
     d = {}
     for c, f in fs.term_list:
-        key = tuple(t.list_repr for t in f.tree_list
-                    if t.list_repr is not None)
+        key = tuple(t.list_repr for t in f.tree_list if t.list_repr is not None)
         d[key] = d.get(key, 0) + c
     return {k: v for k, v in d.items() if v != 0}
 
@@ -374,11 +392,9 @@ def _fs_dict(fs):
 def _tps_dict(tps):
     """Convert TensorProductSum to {(left_key, right_key): coeff} dict."""
     d = {}
-    for c, l, r in tps.term_list:
-        lk = tuple(t.list_repr for t in l.tree_list
-                   if t.list_repr is not None)
-        rk = tuple(t.list_repr for t in r.tree_list
-                   if t.list_repr is not None)
+    for c, left, right in tps.term_list:
+        lk = tuple(t.list_repr for t in left.tree_list if t.list_repr is not None)
+        rk = tuple(t.list_repr for t in right.tree_list if t.list_repr is not None)
         d[(lk, rk)] = d.get((lk, rk), 0) + c
     return {k: v for k, v in d.items() if v != 0}
 
@@ -394,158 +410,174 @@ def _of(*trees_arg):
 # Table 2: Shuffle products
 # ---------------------------------------------------------------------------
 
+
 class ShuffleReferenceTests(unittest.TestCase):
     """Shuffle product values from Table 2 of Munthe-Kaas & Wright (2008)."""
 
     def _check(self, f1, f2, expected):
         result = _fs_dict(shuffle_forests(f1, f2))
-        self.assertEqual(result, expected,
-                         msg=f"shuffle({f1}, {f2})")
+        self.assertEqual(result, expected, msg=f"shuffle({f1}, {f2})")
 
     def test_bullet_bullet(self):
-        self._check(_of(bullet), _of(bullet),
-                    {(B, B): 2})
+        self._check(_of(bullet), _of(bullet), {(B, B): 2})
 
     def test_bullet_bullet_bullet(self):
-        self._check(_of(bullet), _of(bullet, bullet),
-                    {(B, B, B): 3})
+        self._check(_of(bullet), _of(bullet, bullet), {(B, B, B): 3})
 
     def test_bullet_chain2(self):
-        self._check(_of(bullet), _of(chain2),
-                    {(C2, B): 1, (B, C2): 1})
+        self._check(_of(bullet), _of(chain2), {(C2, B): 1, (B, C2): 1})
 
     def test_bullet_3bullets(self):
-        self._check(_of(bullet), _of(bullet, bullet, bullet),
-                    {(B, B, B, B): 4})
+        self._check(_of(bullet), _of(bullet, bullet, bullet), {(B, B, B, B): 4})
 
     def test_bullet_bullet_chain2(self):
-        self._check(_of(bullet), _of(bullet, chain2),
-                    {(B, B, C2): 2, (B, C2, B): 1})
+        self._check(_of(bullet), _of(bullet, chain2), {(B, B, C2): 2, (B, C2, B): 1})
 
     def test_bullet_chain2_bullet(self):
-        self._check(_of(bullet), _of(chain2, bullet),
-                    {(C2, B, B): 2, (B, C2, B): 1})
+        self._check(_of(bullet), _of(chain2, bullet), {(C2, B, B): 2, (B, C2, B): 1})
 
     def test_bullet_chain3(self):
-        self._check(_of(bullet), _of(chain3),
-                    {(B, C3): 1, (C3, B): 1})
+        self._check(_of(bullet), _of(chain3), {(B, C3): 1, (C3, B): 1})
 
     def test_bullet_cherry(self):
-        self._check(_of(bullet), _of(cherry),
-                    {(B, CH): 1, (CH, B): 1})
+        self._check(_of(bullet), _of(cherry), {(B, CH): 1, (CH, B): 1})
 
     def test_2bullets_2bullets(self):
-        self._check(_of(bullet, bullet), _of(bullet, bullet),
-                    {(B, B, B, B): 6})
+        self._check(_of(bullet, bullet), _of(bullet, bullet), {(B, B, B, B): 6})
 
     def test_2bullets_chain2(self):
-        self._check(_of(bullet, bullet), _of(chain2),
-                    {(B, B, C2): 1, (B, C2, B): 1, (C2, B, B): 1})
+        self._check(_of(bullet, bullet), _of(chain2), {(B, B, C2): 1, (B, C2, B): 1, (C2, B, B): 1})
 
     def test_chain2_chain2(self):
-        self._check(_of(chain2), _of(chain2),
-                    {(C2, C2): 2})
+        self._check(_of(chain2), _of(chain2), {(C2, C2): 2})
 
 
 # ---------------------------------------------------------------------------
 # Table 5: Coproduct (tree entries)
 # ---------------------------------------------------------------------------
 
+
 class CoproductReferenceTests(unittest.TestCase):
     """MKW coproduct values from Table 5 of Munthe-Kaas & Wright (2008)."""
 
     def _check(self, tree, expected):
         result = _tps_dict(coproduct_impl(tree))
-        self.assertEqual(result, expected,
-                         msg=f"coproduct({tree.list_repr})")
+        self.assertEqual(result, expected, msg=f"coproduct({tree.list_repr})")
 
     def test_bullet(self):
-        self._check(bullet, {
-            ((B,), ()): 1,
-            ((), (B,)): 1,
-        })
+        self._check(
+            bullet,
+            {
+                ((B,), ()): 1,
+                ((), (B,)): 1,
+            },
+        )
 
     def test_chain2(self):
-        self._check(chain2, {
-            ((C2,), ()): 1,
-            ((B,), (B,)): 1,
-            ((), (C2,)): 1,
-        })
+        self._check(
+            chain2,
+            {
+                ((C2,), ()): 1,
+                ((B,), (B,)): 1,
+                ((), (C2,)): 1,
+            },
+        )
 
     def test_chain3(self):
-        self._check(chain3, {
-            ((C3,), ()): 1,
-            ((B,), (C2,)): 1,
-            ((C2,), (B,)): 1,
-            ((), (C3,)): 1,
-        })
+        self._check(
+            chain3,
+            {
+                ((C3,), ()): 1,
+                ((B,), (C2,)): 1,
+                ((C2,), (B,)): 1,
+                ((), (C3,)): 1,
+            },
+        )
 
     def test_cherry(self):
-        self._check(cherry, {
-            ((CH,), ()): 1,
-            ((B, B), (B,)): 1,
-            ((B,), (C2,)): 1,
-            ((), (CH,)): 1,
-        })
+        self._check(
+            cherry,
+            {
+                ((CH,), ()): 1,
+                ((B, B), (B,)): 1,
+                ((B,), (C2,)): 1,
+                ((), (CH,)): 1,
+            },
+        )
 
     def test_chain4(self):
-        self._check(chain4, {
-            ((C4,), ()): 1,
-            ((C3,), (B,)): 1,
-            ((C2,), (C2,)): 1,
-            ((B,), (C3,)): 1,
-            ((), (C4,)): 1,
-        })
+        self._check(
+            chain4,
+            {
+                ((C4,), ()): 1,
+                ((C3,), (B,)): 1,
+                ((C2,), (C2,)): 1,
+                ((B,), (C3,)): 1,
+                ((), (C4,)): 1,
+            },
+        )
 
     def test_b_cherry(self):
-        self._check(b_cherry, {
-            ((BC,), ()): 1,
-            ((CH,), (B,)): 1,
-            ((B, B), (C2,)): 1,
-            ((B,), (C3,)): 1,
-            ((), (BC,)): 1,
-        })
+        self._check(
+            b_cherry,
+            {
+                ((BC,), ()): 1,
+                ((CH,), (B,)): 1,
+                ((B, B), (C2,)): 1,
+                ((B,), (C3,)): 1,
+                ((), (BC,)): 1,
+            },
+        )
 
     def test_b_bc2(self):
-        self._check(b_bc2, {
-            ((BB,), ()): 1,
-            ((B, C2), (B,)): 1,
-            ((B, B), (C2,)): 2,
-            ((B,), (C3,)): 1,
-            ((B,), (CH,)): 1,
-            ((), (BB,)): 1,
-        })
+        self._check(
+            b_bc2,
+            {
+                ((BB,), ()): 1,
+                ((B, C2), (B,)): 1,
+                ((B, B), (C2,)): 2,
+                ((B,), (C3,)): 1,
+                ((B,), (CH,)): 1,
+                ((), (BB,)): 1,
+            },
+        )
 
     def test_b_c2b(self):
-        self._check(b_c2b, {
-            ((CB,), ()): 1,
-            ((C2, B), (B,)): 1,
-            ((C2,), (C2,)): 1,
-            ((B,), (CH,)): 1,
-            ((), (CB,)): 1,
-        })
+        self._check(
+            b_c2b,
+            {
+                ((CB,), ()): 1,
+                ((C2, B), (B,)): 1,
+                ((C2,), (C2,)): 1,
+                ((B,), (CH,)): 1,
+                ((), (CB,)): 1,
+            },
+        )
 
     def test_b_bbb(self):
-        self._check(b_bbb, {
-            ((BBB,), ()): 1,
-            ((B, B, B), (B,)): 1,
-            ((B, B), (C2,)): 1,
-            ((B,), (CH,)): 1,
-            ((), (BBB,)): 1,
-        })
+        self._check(
+            b_bbb,
+            {
+                ((BBB,), ()): 1,
+                ((B, B, B), (B,)): 1,
+                ((B, B), (C2,)): 1,
+                ((B,), (CH,)): 1,
+                ((), (BBB,)): 1,
+            },
+        )
 
 
 # ---------------------------------------------------------------------------
 # Table 6: Antipode (tree entries)
 # ---------------------------------------------------------------------------
 
+
 class AntipodeTreeReferenceTests(unittest.TestCase):
     """MKW tree antipode values from Table 6 of Munthe-Kaas & Wright (2008)."""
 
     def _check(self, tree, expected):
         result = _fs_dict(antipode_impl(tree))
-        self.assertEqual(result, expected,
-                         msg=f"S({tree.list_repr})")
+        self.assertEqual(result, expected, msg=f"S({tree.list_repr})")
 
     def test_bullet(self):
         self._check(bullet, {(B,): -1})
@@ -554,178 +586,228 @@ class AntipodeTreeReferenceTests(unittest.TestCase):
         self._check(chain2, {(C2,): -1, (B, B): 2})
 
     def test_chain3(self):
-        self._check(chain3, {
-            (C3,): -1,
-            (B, C2): 2,
-            (C2, B): 2,
-            (B, B, B): -6,
-        })
+        self._check(
+            chain3,
+            {
+                (C3,): -1,
+                (B, C2): 2,
+                (C2, B): 2,
+                (B, B, B): -6,
+            },
+        )
 
     def test_cherry(self):
-        self._check(cherry, {
-            (CH,): -1,
-            (B, C2): 1,
-            (C2, B): 1,
-            (B, B, B): -3,
-        })
+        self._check(
+            cherry,
+            {
+                (CH,): -1,
+                (B, C2): 1,
+                (C2, B): 1,
+                (B, B, B): -3,
+            },
+        )
 
     def test_chain4(self):
-        self._check(chain4, {
-            (C4,): -1,
-            (B, C3): 2,
-            (C3, B): 2,
-            (C2, C2): 2,
-            (B, B, C2): -6,
-            (B, C2, B): -6,
-            (C2, B, B): -6,
-            (B, B, B, B): 24,
-        })
+        self._check(
+            chain4,
+            {
+                (C4,): -1,
+                (B, C3): 2,
+                (C3, B): 2,
+                (C2, C2): 2,
+                (B, B, C2): -6,
+                (B, C2, B): -6,
+                (C2, B, B): -6,
+                (B, B, B, B): 24,
+            },
+        )
 
     def test_b_cherry(self):
-        self._check(b_cherry, {
-            (BC,): -1,
-            (B, C3): 1,
-            (C3, B): 1,
-            (B, CH): 1,
-            (CH, B): 1,
-            (B, B, C2): -3,
-            (B, C2, B): -3,
-            (C2, B, B): -3,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            b_cherry,
+            {
+                (BC,): -1,
+                (B, C3): 1,
+                (C3, B): 1,
+                (B, CH): 1,
+                (CH, B): 1,
+                (B, B, C2): -3,
+                (B, C2, B): -3,
+                (C2, B, B): -3,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_b_bc2(self):
-        self._check(b_bc2, {
-            (BB,): -1,
-            (B, C3): 1,
-            (C3, B): 1,
-            (B, CH): 1,
-            (CH, B): 1,
-            (B, B, C2): -2,
-            (B, C2, B): -3,
-            (C2, B, B): -4,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            b_bc2,
+            {
+                (BB,): -1,
+                (B, C3): 1,
+                (C3, B): 1,
+                (B, CH): 1,
+                (CH, B): 1,
+                (B, B, C2): -2,
+                (B, C2, B): -3,
+                (C2, B, B): -4,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_b_c2b(self):
-        self._check(b_c2b, {
-            (CB,): -1,
-            (B, CH): 1,
-            (CH, B): 1,
-            (C2, C2): 2,
-            (B, B, C2): -4,
-            (B, C2, B): -3,
-            (C2, B, B): -2,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            b_c2b,
+            {
+                (CB,): -1,
+                (B, CH): 1,
+                (CH, B): 1,
+                (C2, C2): 2,
+                (B, B, C2): -4,
+                (B, C2, B): -3,
+                (C2, B, B): -2,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_b_bbb(self):
-        self._check(b_bbb, {
-            (BBB,): -1,
-            (B, CH): 1,
-            (CH, B): 1,
-            (B, B, C2): -1,
-            (B, C2, B): -1,
-            (C2, B, B): -1,
-            (B, B, B, B): 4,
-        })
+        self._check(
+            b_bbb,
+            {
+                (BBB,): -1,
+                (B, CH): 1,
+                (CH, B): 1,
+                (B, B, C2): -1,
+                (B, C2, B): -1,
+                (C2, B, B): -1,
+                (B, B, B, B): 4,
+            },
+        )
 
 
 # ---------------------------------------------------------------------------
 # Table 6: Antipode (forest entries)
 # ---------------------------------------------------------------------------
 
+
 class AntipodeForestReferenceTests(unittest.TestCase):
     """MKW forest antipode values from Table 6 of Munthe-Kaas & Wright (2008)."""
 
     def _check(self, forest, expected):
         result = _fs_dict(_forest_antipode(forest))
-        self.assertEqual(result, expected,
-                         msg=f"S({[t.list_repr for t in forest.tree_list]})")
+        self.assertEqual(result, expected, msg=f"S({[t.list_repr for t in forest.tree_list]})")
 
     def test_bullet_bullet(self):
         self._check(_of(bullet, bullet), {(B, B): 1})
 
     def test_bullet_chain2(self):
-        self._check(_of(bullet, chain2), {
-            (C2, B): 1,
-            (B, B, B): -3,
-        })
+        self._check(
+            _of(bullet, chain2),
+            {
+                (C2, B): 1,
+                (B, B, B): -3,
+            },
+        )
 
     def test_chain2_bullet(self):
-        self._check(_of(chain2, bullet), {
-            (B, C2): 1,
-            (B, B, B): -3,
-        })
+        self._check(
+            _of(chain2, bullet),
+            {
+                (B, C2): 1,
+                (B, B, B): -3,
+            },
+        )
 
     def test_3bullets(self):
         self._check(_of(bullet, bullet, bullet), {(B, B, B): -1})
 
     def test_bullet_chain3(self):
-        self._check(_of(bullet, chain3), {
-            (C3, B): 1,
-            (B, B, C2): -1,
-            (B, C2, B): -2,
-            (C2, B, B): -3,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            _of(bullet, chain3),
+            {
+                (C3, B): 1,
+                (B, B, C2): -1,
+                (B, C2, B): -2,
+                (C2, B, B): -3,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_chain3_bullet(self):
-        self._check(_of(chain3, bullet), {
-            (B, C3): 1,
-            (B, B, C2): -3,
-            (B, C2, B): -2,
-            (C2, B, B): -1,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            _of(chain3, bullet),
+            {
+                (B, C3): 1,
+                (B, B, C2): -3,
+                (B, C2, B): -2,
+                (C2, B, B): -1,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_bullet_cherry(self):
-        self._check(_of(bullet, cherry), {
-            (CH, B): 1,
-            (B, C2, B): -1,
-            (C2, B, B): -2,
-            (B, B, B, B): 6,
-        })
+        self._check(
+            _of(bullet, cherry),
+            {
+                (CH, B): 1,
+                (B, C2, B): -1,
+                (C2, B, B): -2,
+                (B, B, B, B): 6,
+            },
+        )
 
     def test_cherry_bullet(self):
-        self._check(_of(cherry, bullet), {
-            (B, CH): 1,
-            (B, B, C2): -2,
-            (B, C2, B): -1,
-            (B, B, B, B): 6,
-        })
+        self._check(
+            _of(cherry, bullet),
+            {
+                (B, CH): 1,
+                (B, B, C2): -2,
+                (B, C2, B): -1,
+                (B, B, B, B): 6,
+            },
+        )
 
     def test_chain2_chain2(self):
-        self._check(_of(chain2, chain2), {
-            (C2, C2): 1,
-            (B, B, C2): -2,
-            (B, C2, B): -2,
-            (C2, B, B): -2,
-            (B, B, B, B): 12,
-        })
+        self._check(
+            _of(chain2, chain2),
+            {
+                (C2, C2): 1,
+                (B, B, C2): -2,
+                (B, C2, B): -2,
+                (C2, B, B): -2,
+                (B, B, B, B): 12,
+            },
+        )
 
     def test_bb_chain2(self):
-        self._check(_of(bullet, bullet, chain2), {
-            (C2, B, B): -1,
-            (B, B, B, B): 4,
-        })
+        self._check(
+            _of(bullet, bullet, chain2),
+            {
+                (C2, B, B): -1,
+                (B, B, B, B): 4,
+            },
+        )
 
     def test_b_chain2_b(self):
-        self._check(_of(bullet, chain2, bullet), {
-            (B, C2, B): -1,
-            (B, B, B, B): 4,
-        })
+        self._check(
+            _of(bullet, chain2, bullet),
+            {
+                (B, C2, B): -1,
+                (B, B, B, B): 4,
+            },
+        )
 
     def test_chain2_bb(self):
-        self._check(_of(chain2, bullet, bullet), {
-            (B, B, C2): -1,
-            (B, B, B, B): 4,
-        })
+        self._check(
+            _of(chain2, bullet, bullet),
+            {
+                (B, B, C2): -1,
+                (B, B, B, B): 4,
+            },
+        )
 
     def test_4bullets(self):
-        self._check(_of(bullet, bullet, bullet, bullet),
-                    {(B, B, B, B): 1})
+        self._check(_of(bullet, bullet, bullet, bullet), {(B, B, B, B): 1})
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

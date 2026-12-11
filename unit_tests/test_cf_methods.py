@@ -25,23 +25,22 @@ that satisfy both shuffle- and concat-multiplicativity.  The semantic
 check ``two half-steps of an RK method = one full step`` is the most
 direct test of LB composition correctness and is included below.
 """
+
 import unittest
 
-import sympy
-
-from kauri import (
-    lie_euler,
-    lie_midpoint,
-    cfree_rk3,
-    cfree_rk4,
-    CFMethod,
-    PlanarTree,
-    Map,
-)
-from kauri.gentrees import planar_trees_up_to_order
 import kauri.mkw as mkw
 import kauri.nck as nck
-
+import sympy
+from kauri import (
+    CFMethod,
+    Map,
+    PlanarTree,
+    cfree_rk3,
+    cfree_rk4,
+    lie_euler,
+    lie_midpoint,
+)
+from kauri.gentrees import planar_trees_up_to_order
 
 # ---------------------------------------------------------------------------
 # Tree shorthands (same mapping as unit_tests/test_mkw.py)
@@ -64,6 +63,7 @@ b_bbb = PT([[], [], []])
 # Class 1: planar_order sanity check on published tableaux
 # ---------------------------------------------------------------------------
 
+
 class TestPublishedOrders(unittest.TestCase):
     """Each named CF method reports the planar order claimed in its docstring."""
 
@@ -84,6 +84,7 @@ class TestPublishedOrders(unittest.TestCase):
 # Class 2: alpha(tau) = 1/tau! up to the method's order (numerical + symbolic)
 # ---------------------------------------------------------------------------
 
+
 class TestCharacterAgainstExactSolution(unittest.TestCase):
     """Both the numerical and the symbolic LB character of each named CF
     method satisfy the exact-solution order condition ``alpha(tau) = 1/tau!``
@@ -102,7 +103,9 @@ class TestCharacterAgainstExactSolution(unittest.TestCase):
             for t in planar_trees_up_to_order(order):
                 expected = 1.0 / t.factorial()
                 self.assertAlmostEqual(
-                    alpha(t), expected, places=12,
+                    alpha(t),
+                    expected,
+                    places=12,
                     msg=f"{method.name}: alpha({t.list_repr}) != 1/{t.factorial()}",
                 )
 
@@ -112,7 +115,8 @@ class TestCharacterAgainstExactSolution(unittest.TestCase):
             for t in planar_trees_up_to_order(order):
                 expected = sympy.Rational(1, t.factorial())
                 self.assertEqual(
-                    sympy.simplify(alpha(t) - expected), 0,
+                    sympy.simplify(alpha(t) - expected),
+                    0,
                     msg=f"{method.name}: alpha({t.list_repr}) != 1/{t.factorial()}",
                 )
 
@@ -122,8 +126,7 @@ class TestCharacterAgainstExactSolution(unittest.TestCase):
         alpha = cfree_rk3.symbolic_lb_character()
         for t in planar_trees_up_to_order(3):
             val = alpha(t)
-            self.assertIsInstance(val, sympy.Expr,
-                msg=f"Expected sympy.Expr, got {type(val)}")
+            self.assertIsInstance(val, sympy.Expr, msg=f"Expected sympy.Expr, got {type(val)}")
 
     def test_symbolic_character_matches_numerical_on_mkw_forests(self):
         method = CFMethod(
@@ -157,16 +160,16 @@ class TestCharacterAgainstExactSolution(unittest.TestCase):
 # trees where planar ordering matters (e.g. cherry: MKW gives 1/6, NCK
 # gives 1/3; t43 vs t44: MKW assigns distinct 13/168 and 1/21 values).
 ALPHA_EXACT_MKW = {
-    None: sympy.Rational(1),                                         # empty
-    (0,): sympy.Rational(1),                                         # bullet
-    ((0,), 0): sympy.Rational(1, 2),                                 # chain2
-    (((0,), 0), 0): sympy.Rational(1, 6),                            # chain3
-    ((0,), (0,), 0): sympy.Rational(1, 6),                           # cherry
-    ((((0,), 0), 0), 0): sympy.Rational(1, 24),                      # chain4
-    (((0,), (0,), 0), 0): sympy.Rational(1, 24),                     # B+(cherry)
-    ((0,), ((0,), 0), 0): sympy.Rational(13, 168),                   # t43 = B+(bullet, chain2)
-    (((0,), 0), (0,), 0): sympy.Rational(1, 21),                     # t44 = B+(chain2, bullet)
-    ((0,), (0,), (0,), 0): sympy.Rational(1, 24),                    # corolla3
+    None: sympy.Rational(1),  # empty
+    (0,): sympy.Rational(1),  # bullet
+    ((0,), 0): sympy.Rational(1, 2),  # chain2
+    (((0,), 0), 0): sympy.Rational(1, 6),  # chain3
+    ((0,), (0,), 0): sympy.Rational(1, 6),  # cherry
+    ((((0,), 0), 0), 0): sympy.Rational(1, 24),  # chain4
+    (((0,), (0,), 0), 0): sympy.Rational(1, 24),  # B+(cherry)
+    ((0,), ((0,), 0), 0): sympy.Rational(13, 168),  # t43 = B+(bullet, chain2)
+    (((0,), 0), (0,), 0): sympy.Rational(1, 21),  # t44 = B+(chain2, bullet)
+    ((0,), (0,), (0,), 0): sympy.Rational(1, 24),  # corolla3
 }
 
 
@@ -183,7 +186,6 @@ class TestLBCompositionSemantics(unittest.TestCase):
     """
 
     def test_two_halfsteps_equal_full_step(self):
-        import math
         # alpha_h(tau) = h^|tau| * alpha_exact(tau) for tau a tree.
         def alpha_h_factory(h):
             def alpha(t):
@@ -191,29 +193,29 @@ class TestLBCompositionSemantics(unittest.TestCase):
                 if lr is None:
                     return sympy.Rational(1)
                 return h ** t.nodes() * ALPHA_EXACT_MKW[lr]
+
             return alpha
 
-        alpha_half = Map(alpha_h_factory(sympy.Rational(1, 2)),
-                         extension="shuffle")
-        alpha_full = Map(alpha_h_factory(sympy.Rational(1)),
-                         extension="shuffle")
+        alpha_half = Map(alpha_h_factory(sympy.Rational(1, 2)), extension="shuffle")
+        alpha_full = Map(alpha_h_factory(sympy.Rational(1)), extension="shuffle")
 
         composed = mkw.map_product(alpha_half, alpha_half)
-        for t_lr, exact in ALPHA_EXACT_MKW.items():
+        for t_lr, _exact in ALPHA_EXACT_MKW.items():
             t = PT(t_lr) if t_lr is not None else PT(None)
             expected = alpha_full(t)
             got = composed(t)
             # Exact sympy equality via simplify
             self.assertEqual(
-                sympy.simplify(got - expected), 0,
-                msg=f"(alpha_half *_MKW alpha_half)({t_lr}) = {got}, "
-                    f"expected {expected}",
+                sympy.simplify(got - expected),
+                0,
+                msg=f"(alpha_half *_MKW alpha_half)({t_lr}) = {got}, expected {expected}",
             )
 
 
 # ---------------------------------------------------------------------------
 # Class 3b: MKW and NCK convolutions agree on ladders, differ elsewhere
 # ---------------------------------------------------------------------------
+
 
 class TestMKWConvolutionVsNCK(unittest.TestCase):
     """MKW and NCK are different Hopf algebras: shuffle vs concatenation
@@ -251,7 +253,9 @@ class TestMKWConvolutionVsNCK(unittest.TestCase):
         via_nck = nck.map_product(a_cc, b_cc)
         for tau in self._ladders:
             self.assertAlmostEqual(
-                via_mkw(tau), via_nck(tau), places=12,
+                via_mkw(tau),
+                via_nck(tau),
+                places=12,
                 msg=f"MKW/NCK should agree on ladder {tau.list_repr}",
             )
 
@@ -267,7 +271,9 @@ class TestMKWConvolutionVsNCK(unittest.TestCase):
         via_mkw = mkw.map_product(a_sh, b_sh)
         via_nck = nck.map_product(a_cc, b_cc)
         self.assertNotAlmostEqual(
-            via_mkw(cherry), via_nck(cherry), places=6,
+            via_mkw(cherry),
+            via_nck(cherry),
+            places=6,
             msg="MKW and NCK convolutions should differ on cherry",
         )
 
@@ -275,6 +281,7 @@ class TestMKWConvolutionVsNCK(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # Class 4: Composition of CF characters via MKW convolution
 # ---------------------------------------------------------------------------
+
 
 class TestCFCharacterComposition(unittest.TestCase):
     """Properties of composed LB characters.
@@ -323,7 +330,9 @@ class TestCFCharacterComposition(unittest.TestCase):
             num_val = num_ab(t)
             sym_val = float(sym_ab(t))
             self.assertAlmostEqual(
-                num_val, sym_val, places=10,
+                num_val,
+                sym_val,
+                places=10,
                 msg=f"numerical vs symbolic composition disagree at {t.list_repr}",
             )
 

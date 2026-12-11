@@ -16,14 +16,23 @@
 """
 The planar Grossman-Larson Hopf algebra module
 """
-from functools import cache
-from itertools import product as iter_product, combinations, combinations_with_replacement
-from collections import defaultdict
 
+from collections import defaultdict
+from functools import cache
+from itertools import combinations, combinations_with_replacement
+from itertools import product as iter_product
+
+from ..generic_algebra import func_power, func_product
 from ..maps import Map
-from ..trees import (Tree, PlanarTree, NoncommutativeForest, OrderedForest, ForestSum,
-                     TensorProductSum, EMPTY_ORDERED_FOREST, ZERO_FOREST_SUM, _is_scalar)
-from ..generic_algebra import func_product, func_power
+from ..trees import (
+    EMPTY_ORDERED_FOREST,
+    ZERO_FOREST_SUM,
+    ForestSum,
+    PlanarTree,
+    TensorProductSum,
+    Tree,
+    _is_scalar,
+)
 
 
 def _pgl_combine(a, b):
@@ -36,6 +45,7 @@ def _pgl_combine(a, b):
 # ---------------------------------------------------------------------------
 # Internal helpers: grafting product
 # ---------------------------------------------------------------------------
+
 
 def _interleave(existing, new):
     """Generate all interleavings of two sequences, preserving internal order of each."""
@@ -134,6 +144,7 @@ def _pgl_product_linear(s_forestsum, t):
 # Counit
 # ---------------------------------------------------------------------------
 
+
 def counit_impl(t):
     if t.list_repr is None:
         return 0
@@ -144,12 +155,14 @@ def counit_impl(t):
 # Coproduct
 # ---------------------------------------------------------------------------
 
+
 @cache
 def coproduct_impl(t):
     if not isinstance(t, PlanarTree):
         raise TypeError(
             f"Argument to pgl.coproduct must be a PlanarTree, not {type(t).__name__}. "
-            "For non-planar trees, use gl.coproduct instead.")
+            "For non-planar trees, use gl.coproduct instead."
+        )
     if t.list_repr is None:
         raise TypeError("PGL coproduct is not defined for the empty tree")
     root_color = t.list_repr[-1]
@@ -170,6 +183,7 @@ def coproduct_impl(t):
 # ---------------------------------------------------------------------------
 # Antipode
 # ---------------------------------------------------------------------------
+
 
 @cache
 def antipode_impl(t):
@@ -203,6 +217,7 @@ def antipode_impl(t):
 # ---------------------------------------------------------------------------
 # Convolution helpers
 # ---------------------------------------------------------------------------
+
 
 def _pgl_conv_inverse(func):
     """Return the PGL convolution inverse of func.
@@ -257,11 +272,15 @@ The counit :math:`\\varepsilon_{PGL}` of the planar Grossman-Larson Hopf algebra
     print(pgl.counit(PlanarTree([[]])))  # Returns 0
 """
 
+
 def _safe_antipode(t):
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use gl.antipode instead." if isinstance(t, Tree) else ""
-        raise TypeError("Argument to pgl.antipode must be a PlanarTree, not " + str(type(t)) + "." + hint)
+        raise TypeError(
+            "Argument to pgl.antipode must be a PlanarTree, not " + str(type(t)) + "." + hint
+        )
     return antipode_impl(t)
+
 
 antipode = Map(_safe_antipode, anti=True)
 antipode.__doc__ = """
@@ -308,7 +327,9 @@ def coproduct(t: PlanarTree) -> TensorProductSum:
     """
     if not isinstance(t, PlanarTree):
         hint = " For non-planar trees, use gl.coproduct instead." if isinstance(t, Tree) else ""
-        raise TypeError("Argument to pgl.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint)
+        raise TypeError(
+            "Argument to pgl.coproduct must be a PlanarTree, not " + str(type(t)) + "." + hint
+        )
     if t.list_repr is None:
         raise TypeError("PGL coproduct is not defined for the empty tree")
     return coproduct_impl(t)
@@ -353,10 +374,18 @@ def product(s, t):
                 continue
             result = result + c * _pgl_product_linear(s, tree)
         return result.simplify()
-    hint = " For non-planar trees, use gl.product instead." if isinstance(s, Tree) or isinstance(t, Tree) else ""
+    hint = (
+        " For non-planar trees, use gl.product instead."
+        if isinstance(s, Tree) or isinstance(t, Tree)
+        else ""
+    )
     raise TypeError(
         "PGL product expects PlanarTree or ForestSum arguments, got ("
-        + str(type(s)) + ", " + str(type(t)) + ")." + hint
+        + str(type(s))
+        + ", "
+        + str(type(t))
+        + ")."
+        + hint
     )
 
 
@@ -376,9 +405,17 @@ def map_product(f: Map, g: Map) -> Map:
     :rtype: Map
     """
     if not (isinstance(f, Map) and isinstance(g, Map)):
-        raise TypeError("Arguments in pgl.map_product must be of type Map, not "
-                        + str(type(f)) + " and " + str(type(g)))
-    return Map(lambda t: func_product(t, f.func, g.func, coproduct_impl, singleton_reduce=True, product=_pgl_combine))
+        raise TypeError(
+            "Arguments in pgl.map_product must be of type Map, not "
+            + str(type(f))
+            + " and "
+            + str(type(g))
+        )
+    return Map(
+        lambda t: func_product(
+            t, f.func, g.func, coproduct_impl, singleton_reduce=True, product=_pgl_combine
+        )
+    )
 
 
 def map_power(f: Map, exponent: int) -> Map:
@@ -398,7 +435,18 @@ def map_power(f: Map, exponent: int) -> Map:
     if not isinstance(exponent, int):
         raise TypeError("exponent must be an int, not " + str(type(exponent)))
     if exponent >= 0:
-        return Map(lambda t: func_power(t, f.func, exponent, coproduct_impl, counit_impl, antipode_impl, singleton_reduce=True, product=_pgl_combine))
+        return Map(
+            lambda t: func_power(
+                t,
+                f.func,
+                exponent,
+                coproduct_impl,
+                counit_impl,
+                antipode_impl,
+                singleton_reduce=True,
+                product=_pgl_combine,
+            )
+        )
     test_val = f.func(PlanarTree([]))
     if not _is_scalar(test_val):
         raise TypeError(
@@ -407,4 +455,15 @@ def map_power(f: Map, exponent: int) -> Map:
             "For tree-valued maps, use nck.map_power instead."
         )
     f_inv = _pgl_conv_inverse(f.func)
-    return Map(lambda t: func_power(t, f_inv, -exponent, coproduct_impl, counit_impl, antipode_impl, singleton_reduce=True, product=_pgl_combine))
+    return Map(
+        lambda t: func_power(
+            t,
+            f_inv,
+            -exponent,
+            coproduct_impl,
+            counit_impl,
+            antipode_impl,
+            singleton_reduce=True,
+            product=_pgl_combine,
+        )
+    )

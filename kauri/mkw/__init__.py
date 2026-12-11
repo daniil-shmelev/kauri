@@ -43,6 +43,6 @@ defined as follows.
     shuffle as its product.
 """
 
-from .mkw import antipode, counit, coproduct, shuffle_product, map_product, map_power
+from .mkw import antipode, coproduct, counit, map_power, map_product, shuffle_product
 
-__all__ = ['coproduct', 'counit', 'antipode', 'shuffle_product', 'map_product', 'map_power']
+__all__ = ["coproduct", "counit", "antipode", "shuffle_product", "map_product", "map_power"]

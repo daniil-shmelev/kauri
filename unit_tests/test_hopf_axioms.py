@@ -33,42 +33,43 @@ Identities tested:
 
 import unittest
 from collections import defaultdict
-from kauri import Tree, Map, ident
+
 import kauri.bck as bck
 import kauri.cem as cem
 import kauri.gl as gl
+from kauri import Map, Tree, ident
 
 T = Tree
 
 # BCK trees (empty tree is the unit)
-bck_trees = [T(None), T([]), T([[]]), T([[],[]]), T([[[]]]),
-             T([[],[],[]]), T([[],[[]]])]
+bck_trees = [T(None), T([]), T([[]]), T([[], []]), T([[[]]]), T([[], [], []]), T([[], [[]]])]
 
 # CEM and GL trees (single vertex is the unit)
-cem_gl_trees = [T([]), T([[]]), T([[],[]]), T([[[]]]),
-                T([[],[],[]]), T([[],[[]]])]
+cem_gl_trees = [T([]), T([[]]), T([[], []]), T([[[]]]), T([[], [], []]), T([[], [[]]])]
 
 
 class TestHopfAxioms(unittest.TestCase):
-
     # ==================================================================
     # Identity 1: ε ∘ S = ε
     # ==================================================================
 
     def test_bck_counit_of_antipode(self):
         for t in bck_trees:
-            self.assertEqual(bck.counit(t), bck.counit(bck.antipode(t)),
-                             msg=f"ε(S({t})) ≠ ε({t}) in BCK")
+            self.assertEqual(
+                bck.counit(t), bck.counit(bck.antipode(t)), msg=f"ε(S({t})) ≠ ε({t}) in BCK"
+            )
 
     def test_cem_counit_of_antipode(self):
         for t in cem_gl_trees:
-            self.assertEqual(cem.counit(t), cem.counit(cem.antipode(t)),
-                             msg=f"ε(S({t})) ≠ ε({t}) in CEM")
+            self.assertEqual(
+                cem.counit(t), cem.counit(cem.antipode(t)), msg=f"ε(S({t})) ≠ ε({t}) in CEM"
+            )
 
     def test_gl_counit_of_antipode(self):
         for t in cem_gl_trees:
-            self.assertEqual(gl.counit(t), gl.counit(gl.antipode(t)),
-                             msg=f"ε(S({t})) ≠ ε({t}) in GL")
+            self.assertEqual(
+                gl.counit(t), gl.counit(gl.antipode(t)), msg=f"ε(S({t})) ≠ ε({t}) in GL"
+            )
 
     # ==================================================================
     # Identity 2: S² = id
@@ -77,18 +78,15 @@ class TestHopfAxioms(unittest.TestCase):
 
     def test_bck_antipode_involution(self):
         for t in bck_trees:
-            self.assertEqual(t, bck.antipode(bck.antipode(t)),
-                             msg=f"S²({t}) ≠ {t} in BCK")
+            self.assertEqual(t, bck.antipode(bck.antipode(t)), msg=f"S²({t}) ≠ {t} in BCK")
 
     def test_cem_antipode_involution(self):
         for t in cem_gl_trees:
-            self.assertEqual(t, cem.antipode(cem.antipode(t)),
-                             msg=f"S²({t}) ≠ {t} in CEM")
+            self.assertEqual(t, cem.antipode(cem.antipode(t)), msg=f"S²({t}) ≠ {t} in CEM")
 
     def test_gl_antipode_involution(self):
         for t in cem_gl_trees:
-            self.assertEqual(t, gl.antipode(gl.antipode(t)),
-                             msg=f"S²({t}) ≠ {t} in GL")
+            self.assertEqual(t, gl.antipode(gl.antipode(t)), msg=f"S²({t}) ≠ {t} in GL")
 
     # ==================================================================
     # Identity 3: m(S ⊗ id)Δ = η ∘ ε  (left antipode property)
@@ -97,15 +95,13 @@ class TestHopfAxioms(unittest.TestCase):
     def test_bck_left_antipode(self):
         m = bck.map_product(bck.antipode, ident)
         for t in bck_trees:
-            self.assertEqual(bck.counit(t), m(t),
-                             msg=f"m(S⊗id)Δ({t}) ≠ ε({t}) in BCK")
+            self.assertEqual(bck.counit(t), m(t), msg=f"m(S⊗id)Δ({t}) ≠ ε({t}) in BCK")
 
     def test_cem_left_antipode(self):
         m = cem.map_product(cem.antipode, ident)
         for t in cem_gl_trees:
             expected = T([]) if cem.counit(t) == 1 else 0
-            self.assertEqual(expected, m(t),
-                             msg=f"m(S⊗id)Δ({t}) ≠ η(ε({t})) in CEM")
+            self.assertEqual(expected, m(t), msg=f"m(S⊗id)Δ({t}) ≠ η(ε({t})) in CEM")
 
     def test_gl_left_antipode(self):
         for t in cem_gl_trees:
@@ -117,8 +113,7 @@ class TestHopfAxioms(unittest.TestCase):
                 s_left = gl.antipode(left)
                 result = result + c * gl.product(s_left, right)
             expected = T([]) if gl.counit(t) == 1 else 0
-            self.assertEqual(expected, result,
-                             msg=f"m(S⊗id)Δ({t}) ≠ η(ε({t})) in GL")
+            self.assertEqual(expected, result, msg=f"m(S⊗id)Δ({t}) ≠ η(ε({t})) in GL")
 
     # ==================================================================
     # Identity 4: m(id ⊗ S)Δ = η ∘ ε  (right antipode property)
@@ -127,15 +122,13 @@ class TestHopfAxioms(unittest.TestCase):
     def test_bck_right_antipode(self):
         m = bck.map_product(ident, bck.antipode)
         for t in bck_trees:
-            self.assertEqual(bck.counit(t), m(t),
-                             msg=f"m(id⊗S)Δ({t}) ≠ ε({t}) in BCK")
+            self.assertEqual(bck.counit(t), m(t), msg=f"m(id⊗S)Δ({t}) ≠ ε({t}) in BCK")
 
     def test_cem_right_antipode(self):
         m = cem.map_product(ident, cem.antipode)
         for t in cem_gl_trees:
             expected = T([]) if cem.counit(t) == 1 else 0
-            self.assertEqual(expected, m(t),
-                             msg=f"m(id⊗S)Δ({t}) ≠ η(ε({t})) in CEM")
+            self.assertEqual(expected, m(t), msg=f"m(id⊗S)Δ({t}) ≠ η(ε({t})) in CEM")
 
     def test_gl_right_antipode(self):
         for t in cem_gl_trees:
@@ -150,8 +143,7 @@ class TestHopfAxioms(unittest.TestCase):
                     tree_r = f.tree_list[0]
                     result = result + c * d * gl.product(left, tree_r)
             expected = T([]) if gl.counit(t) == 1 else 0
-            self.assertEqual(expected, result,
-                             msg=f"m(id⊗S)Δ({t}) ≠ η(ε({t})) in GL")
+            self.assertEqual(expected, result, msg=f"m(id⊗S)Δ({t}) ≠ η(ε({t})) in GL")
 
     # ==================================================================
     # Identity 5: f * ε = f = ε * f  (counit is convolution identity)
@@ -188,33 +180,30 @@ class TestHopfAxioms(unittest.TestCase):
 
     def test_bck_conv_associativity(self):
         f = Map(lambda t: t.nodes() + 1 if t.list_repr is not None else 1)
-        g = Map(lambda t: (-1)**t.nodes() if t.list_repr is not None else 1)
-        h = Map(lambda t: t.nodes()**2 + 1 if t.list_repr is not None else 1)
+        g = Map(lambda t: (-1) ** t.nodes() if t.list_repr is not None else 1)
+        h = Map(lambda t: t.nodes() ** 2 + 1 if t.list_repr is not None else 1)
         fg_h = bck.map_product(bck.map_product(f, g), h)
         f_gh = bck.map_product(f, bck.map_product(g, h))
         for t in bck_trees:
-            self.assertEqual(fg_h(t), f_gh(t),
-                             msg=f"(f*g)*h ≠ f*(g*h) at {t} in BCK")
+            self.assertEqual(fg_h(t), f_gh(t), msg=f"(f*g)*h ≠ f*(g*h) at {t} in BCK")
 
     def test_cem_conv_associativity(self):
         f = Map(lambda t: t.nodes())
-        g = Map(lambda t: (-1)**(t.nodes() - 1))
-        h = Map(lambda t: t.nodes()**2)
+        g = Map(lambda t: (-1) ** (t.nodes() - 1))
+        h = Map(lambda t: t.nodes() ** 2)
         fg_h = cem.map_product(cem.map_product(f, g), h)
         f_gh = cem.map_product(f, cem.map_product(g, h))
         for t in cem_gl_trees:
-            self.assertEqual(fg_h(t), f_gh(t),
-                             msg=f"(f*g)*h ≠ f*(g*h) at {t} in CEM")
+            self.assertEqual(fg_h(t), f_gh(t), msg=f"(f*g)*h ≠ f*(g*h) at {t} in CEM")
 
     def test_gl_conv_associativity(self):
         f = Map(lambda t: t.nodes())
-        g = Map(lambda t: (-1)**(t.nodes() - 1))
-        h = Map(lambda t: t.nodes()**2)
+        g = Map(lambda t: (-1) ** (t.nodes() - 1))
+        h = Map(lambda t: t.nodes() ** 2)
         fg_h = gl.map_product(gl.map_product(f, g), h)
         f_gh = gl.map_product(f, gl.map_product(g, h))
         for t in cem_gl_trees:
-            self.assertEqual(fg_h(t), f_gh(t),
-                             msg=f"(f*g)*h ≠ f*(g*h) at {t} in GL")
+            self.assertEqual(fg_h(t), f_gh(t), msg=f"(f*g)*h ≠ f*(g*h) at {t} in GL")
 
     # ==================================================================
     # Identity 7: (Δ ⊗ id) ∘ Δ = (id ⊗ Δ) ∘ Δ  (coassociativity)
@@ -233,9 +222,11 @@ class TestHopfAxioms(unittest.TestCase):
                 for c2, lf2, rf2 in gl.coproduct(right):
                     mid = lf2.tree_list[0]
                     right2 = rf2.tree_list[0]
-                    key = (left.sorted_list_repr(),
-                           mid.sorted_list_repr(),
-                           right2.sorted_list_repr())
+                    key = (
+                        left.sorted_list_repr(),
+                        mid.sorted_list_repr(),
+                        right2.sorted_list_repr(),
+                    )
                     id_delta[key] += c1 * c2
 
             # (Δ ⊗ id) ∘ Δ(t)
@@ -246,12 +237,13 @@ class TestHopfAxioms(unittest.TestCase):
                 for c2, lf2, rf2 in gl.coproduct(left):
                     left2 = lf2.tree_list[0]
                     mid = rf2.tree_list[0]
-                    key = (left2.sorted_list_repr(),
-                           mid.sorted_list_repr(),
-                           right.sorted_list_repr())
+                    key = (
+                        left2.sorted_list_repr(),
+                        mid.sorted_list_repr(),
+                        right.sorted_list_repr(),
+                    )
                     delta_id[key] += c1 * c2
 
             id_delta = {k: v for k, v in id_delta.items() if v != 0}
             delta_id = {k: v for k, v in delta_id.items() if v != 0}
-            self.assertEqual(id_delta, delta_id,
-                             msg=f"Coassociativity failed for {t} in GL")
+            self.assertEqual(id_delta, delta_id, msg=f"Coassociativity failed for {t} in GL")

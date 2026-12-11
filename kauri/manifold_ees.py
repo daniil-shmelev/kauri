@@ -1,3 +1,18 @@
+# Copyright 2026 Daniil Shmelev
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# =========================================================================
+
 """
 Symbolic order-condition generation for manifold EES methods.
 
@@ -6,21 +21,22 @@ exponentials *J*, explicit flag), this module:
 
 1. Creates symbolic SymPy parameters ``a[i][j]`` and ``beta[l][i]``.
 2. Computes the LB-series character ``alpha(tau)`` for each ordered tree
-   via NCK convolution of the individual exponential characters.
+   via MKW convolution of the individual exponential characters.
 3. Generates forward conditions ``alpha(tau) - 1/gamma(tau) = 0``.
 4. Generates antisymmetry conditions ``D(tau) = 0``.
 5. Provides a thin Groebner-basis wrapper around ``sympy.groebner``.
 """
+
 from __future__ import annotations
 
 import sympy
 
-from .trees import PlanarTree, EMPTY_PLANAR_TREE, OrderedForest
 from ._protocols import ForestLike
-from .gentrees import planar_trees_of_order
-from .rk import _elementary_symbolic
-from .mkw.mkw import coproduct_impl, forest_coproduct_impl
 from .generic_algebra import sign_factor
+from .gentrees import planar_trees_of_order, planar_trees_up_to_order
+from .mkw.mkw import coproduct_impl, forest_coproduct_impl
+from .rk import _elementary_symbolic
+from .trees import PlanarTree, validate_order
 
 
 def _extract_symbols(conditions):
@@ -37,6 +53,7 @@ def _extract_symbols(conditions):
 # Symbolic parameter creation
 # ---------------------------------------------------------------------------
 
+
 def symbolic_cf_params(s: int, J: int, explicit: bool = True):
     """
     Create symbolic SymPy parameters for a CF method.
@@ -47,18 +64,19 @@ def symbolic_cf_params(s: int, J: int, explicit: bool = True):
     :returns: ``(a, betas)`` where *a* is a SymPy Matrix and *betas*
               is a list of *J* lists of length *s*.
     """
-    a = sympy.Matrix(s, s, lambda i, j: sympy.symbols(f'a{i}{j}'))
+    a = sympy.Matrix(s, s, lambda i, j: sympy.symbols(f"a{i}{j}"))
     if explicit:
         for i in range(s):
             for j in range(i, s):
                 a[i, j] = 0
-    betas = [[sympy.symbols(f'beta{l}{i}') for i in range(s)] for l in range(J)]
+    betas = [[sympy.symbols(f"beta{idx}{i}") for i in range(s)] for idx in range(J)]
     return a, betas
 
 
 # ---------------------------------------------------------------------------
 # Symbolic coproduct convolution helper
 # ---------------------------------------------------------------------------
+
 
 def _shuffle_sym_value(x, tree_func):
     """Symbolic shuffle-symmetric evaluation of a basis-aware base character.
@@ -118,8 +136,9 @@ def _sym_coproduct_eval(x, left_fn, right_fn):
 
 
 # ---------------------------------------------------------------------------
-# Symbolic LB-series character via NCK convolution
+# Symbolic LB-series character via MKW convolution
 # ---------------------------------------------------------------------------
+
 
 def symbolic_lb_character(
     tree: PlanarTree,
@@ -149,29 +168,33 @@ def symbolic_lb_character(
     :returns: A SymPy expression in the CF parameters.
     """
     if _b_mats is None:
-        _b_mats = [sympy.Matrix(1, s, lambda _, i: betas[l][i]) for l in range(J)]
+        _b_mats = [sympy.Matrix([betas[idx]]) for idx in range(J)]
 
-    def _ew_tree(l):
-        """Tree-only elementary weight for exponential l."""
-        b_l = _b_mats[l]
-        return lambda t: _elementary_symbolic(t.list_repr, a, b_l, s)
+    def _ew_tree(idx):
+        """Tree-only elementary weight for exponential idx."""
+        b_idx = _b_mats[idx]
+        return lambda t: _elementary_symbolic(t.list_repr, a, b_idx, s)
 
     # Wrap each exponential's tree function as a basis-aware base character
     # (shuffle-symmetric extension to forests).
-    def _ew_basis(l):
-        tree_fn = _ew_tree(l)
+    def _ew_basis(idx):
+        tree_fn = _ew_tree(idx)
         return lambda x: _shuffle_sym_value(x, tree_fn)
 
-    ew_funcs = [_ew_basis(l) for l in range(J)]
+    ew_funcs = [_ew_basis(idx) for idx in range(J)]
 
     if J == 1:
         return sympy.expand(ew_funcs[0](tree))
 
     # Iteratively convolve: result = alpha_1, then alpha_2 *_MKW result, ...
     current = ew_funcs[0]
-    for l in range(1, J):
-        prev, outer = current, ew_funcs[l]
-        current = lambda t, _p=prev, _o=outer: _sym_coproduct_eval(t, _o, _p)
+    for idx in range(1, J):
+        prev, outer = current, ew_funcs[idx]
+
+        def _convolve(t, _p=prev, _o=outer):
+            return _sym_coproduct_eval(t, _o, _p)
+
+        current = _convolve
 
     return sympy.expand(current(tree))
 
@@ -180,16 +203,16 @@ def symbolic_lb_character(
 # Cached alpha builder (shared by forward & antisymmetry conditions)
 # ---------------------------------------------------------------------------
 
+
 def _build_alpha_cache(max_order, a, betas, s, J):
     """Pre-compute alpha(tau) and sign(tau) for all ordered trees up to *max_order*."""
-    b_mats = [sympy.Matrix(1, s, lambda _, i: betas[l][i]) for l in range(J)]
+    b_mats = [sympy.Matrix([betas[idx]]) for idx in range(J)]
     cache: dict[tuple, sympy.Expr] = {}
     sign_cache: dict[tuple, int] = {}
 
     for n in range(max_order + 1):
         for tree in planar_trees_of_order(n):
-            cache[tree.list_repr] = symbolic_lb_character(
-                tree, a, betas, s, J, _b_mats=b_mats)
+            cache[tree.list_repr] = symbolic_lb_character(tree, a, betas, s, J, _b_mats=b_mats)
             sign_cache[tree.list_repr] = sign_factor(tree)
     return cache, sign_cache
 
@@ -197,6 +220,7 @@ def _build_alpha_cache(max_order, a, betas, s, J):
 # ---------------------------------------------------------------------------
 # Order-condition generation
 # ---------------------------------------------------------------------------
+
 
 def forward_conditions(
     max_order: int,
@@ -225,13 +249,10 @@ def antisymmetry_conditions(
     """
     Antisymmetry conditions: ``D(tau) = 0`` for all ordered trees of
     order ``1`` through ``max_order``, where
-    ``D = (sign . alpha) *_nck alpha - epsilon``.
+    ``D = (sign . alpha) *_MKW alpha - epsilon``.
     """
     # Pre-compute sign * alpha for all cached trees
-    sign_alpha_cache = {
-        key: sign_cache[key] * val
-        for key, val in alpha_cache.items()
-    }
+    sign_alpha_cache = {key: sign_cache[key] * val for key, val in alpha_cache.items()}
 
     # Tree-only lookups
     def _alpha_tree(t):
@@ -251,7 +272,7 @@ def antisymmetry_conditions(
     for n in range(1, max_order + 1):
         for tree in planar_trees_of_order(n):
             d_val = _sym_coproduct_eval(tree, _sign_alpha, _alpha)
-            c = sympy.simplify(d_val)   # epsilon(tree) = 0 for non-empty trees
+            c = sympy.simplify(d_val)  # epsilon(tree) = 0 for non-empty trees
             if c != 0:
                 conds.append(c)
     return conds
@@ -288,12 +309,12 @@ def generate_conditions(
     syms = _extract_symbols(all_conds)
 
     return {
-        'forward': fc,
-        'antisymmetry': ac,
-        'all': all_conds,
-        'a': a,
-        'betas': betas,
-        'symbols': syms,
+        "forward": fc,
+        "antisymmetry": ac,
+        "all": all_conds,
+        "a": a,
+        "betas": betas,
+        "symbols": syms,
     }
 
 
@@ -301,7 +322,8 @@ def generate_conditions(
 # Groebner-basis interface
 # ---------------------------------------------------------------------------
 
-def groebner_basis(conditions, symbols=None, order='grevlex'):
+
+def groebner_basis(conditions, symbols=None, order="grevlex"):
     """
     Thin wrapper around :func:`sympy.groebner`.
 
@@ -327,6 +349,7 @@ def mathematica_export(conditions) -> str:
 # Solution verification
 # ---------------------------------------------------------------------------
 
+
 def verify_conditions(conditions, substitutions) -> tuple[bool, int, sympy.Expr]:
     """
     Verify all conditions are satisfied under *substitutions*.
@@ -344,6 +367,7 @@ def verify_conditions(conditions, substitutions) -> tuple[bool, int, sympy.Expr]
 # EES character verification
 # ---------------------------------------------------------------------------
 
+
 def verify_ees_character(phi, order: int, tol: float = 1e-10) -> bool:
     """
     Check whether a character satisfies the EES (odd) condition up to *order*.
@@ -357,9 +381,6 @@ def verify_ees_character(phi, order: int, tol: float = 1e-10) -> bool:
     :param tol: Numerical tolerance for floating-point residuals.
     :returns: ``True`` if the condition holds for all trees up to *order*.
     """
-    from .gentrees import planar_trees_up_to_order
-    from .trees import validate_order
-
     validate_order(order, allow_zero=False)
 
     def _phi_tree(t):
@@ -378,9 +399,7 @@ def verify_ees_character(phi, order: int, tol: float = 1e-10) -> bool:
     for tree in planar_trees_up_to_order(order):
         if tree.list_repr is None:
             continue
-        residual = sympy.simplify(
-            sympy.expand(_sym_coproduct_eval(tree, _phi_sign, _phi))
-        )
+        residual = sympy.simplify(sympy.expand(_sym_coproduct_eval(tree, _phi_sign, _phi)))
         if residual == 0:
             continue
         try:

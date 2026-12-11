@@ -30,20 +30,32 @@ the color of the highest levels of the trees being the primary ordering.
 
 import math
 import numbers
+import warnings
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import total_ordering
 from typing import Union
-import warnings
 
-
-from .utils import (_nodes, _height, _factorial, _sigma,
-                    _sorted_list_repr, _list_repr_to_level_sequence,
-                    _to_list, _next_layout, _next_planar_layout, _level_sequence_to_list_repr,
-                    _check_valid, _to_labelled_tuple, _get_max_color, _to_unlabelled_tuple,
-                    _list_repr_to_color_sequence, LabelledReprComparison)
 from ._protocols import ForestLike, TreeLike
+from .utils import (
+    LabelledReprComparison,
+    _check_valid,
+    _factorial,
+    _get_max_color,
+    _height,
+    _level_sequence_to_list_repr,
+    _list_repr_to_color_sequence,
+    _list_repr_to_level_sequence,
+    _next_layout,
+    _next_planar_layout,
+    _nodes,
+    _sigma,
+    _sorted_list_repr,
+    _to_labelled_tuple,
+    _to_list,
+    _to_unlabelled_tuple,
+)
 
 
 def _frozen_copy(self):
@@ -59,16 +71,16 @@ def _frozen_deepcopy(self, memodict=None):
 
 def _lazy_count(self, items_attr):
     if self.count is None:
-        object.__setattr__(self, 'count', Counter(getattr(self.simplify(), items_attr)))
+        object.__setattr__(self, "count", Counter(getattr(self.simplify(), items_attr)))
 
 
 def _lazy_hash(self, items_attr):
     _lazy_count(self, items_attr)
     if self.hash_ is None:
-        object.__setattr__(self, 'hash_', hash(frozenset(self.count.items())))
+        object.__setattr__(self, "hash_", hash(frozenset(self.count.items())))
     return self.hash_
 
-######################################
+
 @dataclass(frozen=True)
 @total_ordering
 class Tree:
@@ -89,7 +101,7 @@ class Tree:
         t3 = kr.Tree([[[3],1],[2]]) # This is the same as t2, since the missing label defaults to 0
         kr.display(t1, t2, t3)
     """
-######################################
+
     list_repr: Union[tuple, list, None] = None
     unlabelled_repr = None
     _max_color = 0
@@ -97,12 +109,14 @@ class Tree:
     def __post_init__(self):
         if self.list_repr is not None:
             if not _check_valid(self.list_repr):
-                raise ValueError(repr(self.list_repr) + " is not a valid list representation for a tree.")
+                raise ValueError(
+                    repr(self.list_repr) + " is not a valid list representation for a tree."
+                )
             tuple_repr = _to_labelled_tuple(self.list_repr)
-            object.__setattr__(self, 'list_repr', tuple_repr)
+            object.__setattr__(self, "list_repr", tuple_repr)
             unlabelled_repr = _to_unlabelled_tuple(tuple_repr)
-            object.__setattr__(self, 'unlabelled_repr', unlabelled_repr)
-            object.__setattr__(self, '_max_color', _get_max_color(tuple_repr))
+            object.__setattr__(self, "unlabelled_repr", unlabelled_repr)
+            object.__setattr__(self, "_max_color", _get_max_color(tuple_repr))
 
     __copy__ = _frozen_copy
     __deepcopy__ = _frozen_deepcopy
@@ -116,12 +130,13 @@ class Tree:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
     def __hash__(self):
         return hash(self.sorted_list_repr())
 
-    def unjoin(self) -> 'Forest':
+    def unjoin(self) -> "Forest":
         """
         For a tree :math:`t = [t_1, t_2, ..., t_k]`, returns the forest :math:`t_1 t_2 \\cdots t_k`.
         In :cite:`connes1999hopf`, this map is denoted by :math:`B_-`.
@@ -299,7 +314,7 @@ class Tree:
         """
         return self.factorial() / math.factorial(self.nodes())
 
-    def sign(self) -> 'ForestSum':
+    def sign(self) -> "ForestSum":
         """
         Returns the tree signed by the number of nodes, :math:`(-1)^{|t|} t`.
 
@@ -308,7 +323,9 @@ class Tree:
         """
         return self.as_forest_sum() if self.nodes() % 2 == 0 else -self
 
-    def __mul__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> Union['Forest', 'ForestSum']:
+    def __mul__(
+        self, other: Union[int, float, "Tree", "Forest", "ForestSum"]
+    ) -> Union["Forest", "ForestSum"]:
         """
         Multiplies a tree by a:
 
@@ -327,13 +344,13 @@ class Tree:
             kr.display(t)
         """
         if _is_scalar(other):
-            out = ForestSum(( (other,self),  ))
+            out = ForestSum(((other, self),))
         elif isinstance(other, Tree):
             out = Forest((self, other))
         elif isinstance(other, Forest):
             out = Forest((self,) + other.tree_list)
         elif isinstance(other, ForestSum):
-            out = ForestSum(tuple((c, self * f) for c,f in other.term_list))
+            out = ForestSum(tuple((c, self * f) for c, f in other.term_list))
         else:
             _check_compatible(self, other)
             raise TypeError("Cannot multiply Tree by object of type " + str(type(other)))
@@ -342,7 +359,7 @@ class Tree:
 
     __rmul__ = __mul__
 
-    def __pow__(self, n : int) -> 'Forest':
+    def __pow__(self, n: int) -> "Forest":
         """
         Returns the :math:`n^{th}` power of a tree for a positive integer
         :math:`n`, given by a forest with :math:`n` copies of the tree.
@@ -366,7 +383,7 @@ class Tree:
         out = Forest((self,) * n)
         return out.simplify()
 
-    def __add__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'ForestSum':
+    def __add__(self, other: Union[int, float, "Tree", "Forest", "ForestSum"]) -> "ForestSum":
         """
         Adds a tree to a scalar, Tree, Forest or ForestSum.
 
@@ -381,12 +398,12 @@ class Tree:
             kr.display(t)
         """
         if _is_scalar(other):
-            out = ForestSum((  (1, self), (other, EMPTY_FOREST)  ))
+            out = ForestSum(((1, self), (other, EMPTY_FOREST)))
         elif isinstance(other, (Tree, Forest)):
-            out = ForestSum((  (1, self), (1, other)  ))
+            out = ForestSum(((1, self), (1, other)))
         elif isinstance(other, ForestSum):
             _check_compatible(self, other)
-            out = ForestSum( ((1, self),) + other.term_list )
+            out = ForestSum(((1, self),) + other.term_list)
         else:
             _check_compatible(self, other)
             raise TypeError("Cannot add Tree and " + str(type(other)))
@@ -404,7 +421,7 @@ class Tree:
     def __neg__(self):
         return self * (-1)
 
-    def __eq__(self, other : Union['Tree', 'Forest', 'ForestSum']) -> bool:
+    def __eq__(self, other: Union["Tree", "Forest", "ForestSum"]) -> bool:
         """
         Compares the tree with another object and returns true if they represent
         the same tree, regardless of class type (Tree, Forest or ForestSum) or
@@ -445,7 +462,9 @@ class Tree:
         # If trees are non-empty
         if self.nodes() != other.nodes():
             return self.nodes() < other.nodes()
-        return LabelledReprComparison(self.sorted_list_repr()) < LabelledReprComparison(other.sorted_list_repr())
+        return LabelledReprComparison(self.sorted_list_repr()) < LabelledReprComparison(
+            other.sorted_list_repr()
+        )
 
     def sorted_list_repr(self) -> list:
         """
@@ -482,7 +501,7 @@ class Tree:
         """
         return _list_repr_to_level_sequence(self.unlabelled_repr)
 
-    def sorted(self) -> 'Tree':
+    def sorted(self) -> "Tree":
         """
         Returns the sorted tree, where the heaviest branches are rotated to the left.
 
@@ -502,7 +521,7 @@ class Tree:
         """Two trees are equal iff their sorted (canonical) list representations match."""
         return self.sorted_list_repr() == other_tree.sorted_list_repr()
 
-    def as_forest(self) -> 'Forest':
+    def as_forest(self) -> "Forest":
         """
         Returns the tree t as a forest. Equivalent to ``CommutativeForest([t])``.
 
@@ -517,7 +536,7 @@ class Tree:
         """
         return Forest((self,))
 
-    def as_forest_sum(self) -> 'ForestSum':
+    def as_forest_sum(self) -> "ForestSum":
         """
         Returns the tree t as a forest sum. Equivalent to ``ForestSum([CommutativeForest([t])])``.
 
@@ -530,9 +549,9 @@ class Tree:
 
             >>> Tree([[],[[]]]).as_forest_sum()
         """
-        return ForestSum(( (1, self), ))
+        return ForestSum(((1, self),))
 
-    def __next__(self) -> 'Tree':
+    def __next__(self) -> "Tree":
         """
         Generates the next tree with respect to the lexicographic order.
         If the tree is labelled, the labelling will be ignored.
@@ -548,7 +567,10 @@ class Tree:
             kr.display(t, '\u2192', next(t))
         """
         if self._max_color > 0:
-            warnings.warn("Calling next() on a labelled tree will ignore the labelling.")
+            warnings.warn(
+                "Calling next() on a labelled tree will ignore the labelling.",
+                stacklevel=2,
+            )
         if self.list_repr is None:
             return Tree([])
 
@@ -556,7 +578,9 @@ class Tree:
         next_ = _next_layout(layout)
         return Tree(_level_sequence_to_list_repr(next_))
 
-    def __matmul__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'TensorProductSum':
+    def __matmul__(
+        self, other: Union[int, float, "Tree", "Forest", "ForestSum"]
+    ) -> "TensorProductSum":
         """
         Returns the tensor product of a Tree and a scalar, Tree, Forest or ForestSum.
 
@@ -573,9 +597,9 @@ class Tree:
             kr.display(t)
         """
         if _is_scalar(other):
-            return TensorProductSum(( (other, self.as_forest(), EMPTY_FOREST), ))
+            return TensorProductSum(((other, self.as_forest(), EMPTY_FOREST),))
         if isinstance(other, (Tree, Forest)):
-            return TensorProductSum(( (1, self.as_forest(), other.as_forest()), ))
+            return TensorProductSum(((1, self.as_forest(), other.as_forest()),))
         if isinstance(other, ForestSum):
             term_list = []
             for c, f in other:
@@ -600,7 +624,7 @@ class Tree:
         """Returns the color (label) sequence of the tree in pre-order."""
         return _list_repr_to_color_sequence(self.list_repr)
 
-######################################
+
 @dataclass(frozen=True)
 class CommutativeForest:
     """
@@ -618,24 +642,24 @@ class CommutativeForest:
         f = CommutativeForest([t1,t2,t3])
         kr.display(f)
     """
-######################################
-    tree_list : Union[tuple, list] = tuple()
-    count : Counter = None
-    hash_ : int = None
+
+    tree_list: Union[tuple, list] = tuple()
+    count: Counter = None
+    hash_: int = None
 
     def __post_init__(self):
         tuple_repr = tuple(self.tree_list)
         if tuple_repr == tuple():
             tuple_repr = (Tree(None),)
-        object.__setattr__(self, 'tree_list', tuple_repr)
+        object.__setattr__(self, "tree_list", tuple_repr)
 
     __copy__ = _frozen_copy
     __deepcopy__ = _frozen_deepcopy
 
     def __hash__(self):
-        return _lazy_hash(self, 'tree_list')
+        return _lazy_hash(self, "tree_list")
 
-    def simplify(self) -> 'Forest':  # Remove redundant empty trees
+    def simplify(self) -> "Forest":  # Remove redundant empty trees
         """
         Simplify the forest by removing redundant empty trees.
 
@@ -672,12 +696,13 @@ class CommutativeForest:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
     def __iter__(self):
         yield from self.tree_list
 
-    def join(self, root_color : int = 0) -> 'Tree':
+    def join(self, root_color: int = 0) -> "Tree":
         """
         For a forest :math:`t_1 t_2 \\cdots t_k`, returns the tree :math:`[t_1, t_2, \\cdots, t_k]`.
         In :cite:`connes1999hopf`, this map is denoted by :math:`B_+`.
@@ -768,7 +793,7 @@ class CommutativeForest:
         """
         return math.prod(x.factorial() for x in self.tree_list)
 
-    def sign(self) -> 'ForestSum':
+    def sign(self) -> "ForestSum":
         """
         Returns the forest signed by the number of nodes, :math:`(-1)^{|f|} f`.
 
@@ -786,7 +811,9 @@ class CommutativeForest:
         """
         return self.as_forest_sum() if self.nodes() % 2 == 0 else -self
 
-    def __mul__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> Union['Forest', 'ForestSum']:
+    def __mul__(
+        self, other: Union[int, float, "Tree", "Forest", "ForestSum"]
+    ) -> Union["Forest", "ForestSum"]:
         """
         Multiplies a forest by a:
 
@@ -805,13 +832,13 @@ class CommutativeForest:
             kr.display(t)
         """
         if _is_scalar(other):
-            out = ForestSum(( (other, self), ))
+            out = ForestSum(((other, self),))
         elif isinstance(other, Tree):
             out = Forest(self.tree_list + (other,))
         elif isinstance(other, Forest):
             out = Forest(self.tree_list + other.tree_list)
         elif isinstance(other, ForestSum):
-            out = ForestSum(tuple( (c, self * f) for c, f in other.term_list ))
+            out = ForestSum(tuple((c, self * f) for c, f in other.term_list))
         else:
             _check_compatible(self, other)
             raise TypeError("Cannot multiply Forest and " + str(type(other)))
@@ -820,7 +847,7 @@ class CommutativeForest:
 
     __rmul__ = __mul__
 
-    def __pow__(self, n : int) -> 'Forest':
+    def __pow__(self, n: int) -> "Forest":
         """
         Returns the :math:`n^{th}` power of a forest for a positive integer
         :math:`n`, given by a forest with :math:`n` copies of the original forest.
@@ -843,7 +870,7 @@ class CommutativeForest:
         out = Forest(self.tree_list * n)
         return out.simplify()
 
-    def __add__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'ForestSum':
+    def __add__(self, other: Union[int, float, "Tree", "Forest", "ForestSum"]) -> "ForestSum":
         """
         Adds a forest to a scalar, Tree, Forest or ForestSum.
 
@@ -858,12 +885,12 @@ class CommutativeForest:
             kr.display(t)
         """
         if _is_scalar(other):
-            out = ForestSum((  (1, self), (other, EMPTY_FOREST)  ))
+            out = ForestSum(((1, self), (other, EMPTY_FOREST)))
         elif isinstance(other, (Tree, Forest)):
-            out = ForestSum(( (1, self), (1, other) ))
+            out = ForestSum(((1, self), (1, other)))
         elif isinstance(other, ForestSum):
             _check_compatible(self, other)
-            out = ForestSum( ((1, self),) + other.term_list )
+            out = ForestSum(((1, self),) + other.term_list)
         else:
             _check_compatible(self, other)
             raise TypeError("Cannot add Forest and " + str(type(other)))
@@ -883,11 +910,11 @@ class CommutativeForest:
 
     def equals(self, other_forest):
         """Two forests are equal iff they contain the same trees with the same multiplicities."""
-        _lazy_count(self, 'tree_list')
-        _lazy_count(other_forest, 'tree_list')
+        _lazy_count(self, "tree_list")
+        _lazy_count(other_forest, "tree_list")
         return self.count == other_forest.count
 
-    def __eq__(self, other : Union['Forest', 'ForestSum']) -> bool:
+    def __eq__(self, other: Union["Forest", "ForestSum"]) -> bool:
         """
         Compares the forest with another object and returns true if they
         represent the same forest, regardless of class type (Forest or ForestSum)
@@ -921,7 +948,7 @@ class CommutativeForest:
     def as_forest(self):
         return self
 
-    def as_forest_sum(self) -> 'ForestSum':
+    def as_forest_sum(self) -> "ForestSum":
         """
         Returns the forest f as a forest sum. Equivalent to ``ForestSum([f])``.
 
@@ -934,13 +961,13 @@ class CommutativeForest:
 
             >>> (Tree([[],[[]]]) * Tree([[]])).as_forest_sum()
         """
-        return ForestSum(( (1,self), ))
+        return ForestSum(((1, self),))
 
-    def singleton_reduced(self) -> 'Forest':
+    def singleton_reduced(self) -> "Forest":
         """
         Removes redundant occurrences of the single-node tree in the forest.
         If the forest contains a tree with more than one node, removes all
-        occurences of the single-node tree. Otherwise, returns the single-node tree.
+        occurrences of the single-node tree. Otherwise, returns the single-node tree.
 
         :return: Singleton-reduced forest
 
@@ -954,7 +981,10 @@ class CommutativeForest:
             kr.display(f2, '\u2192', f2.singleton_reduced())
         """
         if self.colors() > 1:
-            warnings.warn("Singleton reduced representation will not respect colorings")
+            warnings.warn(
+                "Singleton reduced representation will not respect colorings",
+                stacklevel=2,
+            )
         out = self.simplify()
         if len(out.tree_list) > 1:
             new_tree_list = tuple(filter(lambda x: len(x.list_repr) != 1, out.tree_list))
@@ -963,7 +993,9 @@ class CommutativeForest:
             out = Forest(new_tree_list)
         return out
 
-    def __matmul__(self, other: Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'TensorProductSum':
+    def __matmul__(
+        self, other: Union[int, float, "Tree", "Forest", "ForestSum"]
+    ) -> "TensorProductSum":
         """
         Returns the tensor product of a Forest and a scalar, Tree, Forest or ForestSum.
 
@@ -980,9 +1012,9 @@ class CommutativeForest:
             kr.display(tp)
         """
         if _is_scalar(other):
-            return TensorProductSum(( (other, self, EMPTY_FOREST), ))
+            return TensorProductSum(((other, self, EMPTY_FOREST),))
         if isinstance(other, (Tree, Forest)):
-            return TensorProductSum(( (1, self, other.as_forest()), ))
+            return TensorProductSum(((1, self, other.as_forest()),))
         if isinstance(other, ForestSum):
             term_list = []
             for c, f in other:
@@ -997,7 +1029,6 @@ class CommutativeForest:
 Forest = CommutativeForest
 
 
-######################################
 @dataclass(frozen=True)
 class ForestSum:
     """
@@ -1030,10 +1061,10 @@ class ForestSum:
         s = ForestSum([(1, p1), (-2, p1*p2)])
         kr.display(s)
     """
-######################################
-    term_list : Union[tuple, list] = tuple()
-    count : Counter = None
-    hash_ : int = None
+
+    term_list: Union[tuple, list] = tuple()
+    count: Counter = None
+    hash_: int = None
 
     def __post_init__(self):
         new_term_list = []
@@ -1046,7 +1077,7 @@ class ForestSum:
             elif isinstance(term[1], Tree):
                 new_term_list.append((term[0], term[1].as_forest()))
             elif isinstance(term[1], TreeLike):
-                if hasattr(term[1], 'as_ordered_forest'):
+                if hasattr(term[1], "as_ordered_forest"):
                     new_term_list.append((term[0], term[1].as_ordered_forest()))
                 else:
                     new_term_list.append((term[0], CommutativeForest((term[1],))))
@@ -1061,14 +1092,15 @@ class ForestSum:
                 if type(f) is not first_type:
                     raise TypeError(
                         f"ForestSum cannot mix forest types: got {first_type.__name__} "
-                        f"and {type(f).__name__}")
-        object.__setattr__(self, 'term_list', new_term_list)
+                        f"and {type(f).__name__}"
+                    )
+        object.__setattr__(self, "term_list", new_term_list)
 
     __copy__ = _frozen_copy
     __deepcopy__ = _frozen_deepcopy
 
     def __hash__(self):
-        return _lazy_hash(self, 'term_list')
+        return _lazy_hash(self, "term_list")
 
     def __repr__(self):
         if len(self.term_list) == 0:
@@ -1079,11 +1111,11 @@ class ForestSum:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
     def __iter__(self):
-        for c,f in self.term_list:
-            yield c,f
+        yield from self.term_list
 
     def nodes(self) -> int:
         """
@@ -1153,8 +1185,7 @@ class ForestSum:
         """
         return len(self.term_list)
 
-
-    def simplify(self) -> 'ForestSum':
+    def simplify(self) -> "ForestSum":
         """
         Simplify the forest sum by removing redundant empty trees
         and cancelling terms where applicable.
@@ -1197,9 +1228,9 @@ class ForestSum:
             s = Tree([[],[[]]]) * Tree([]) + Tree([[]])
             print(s.factorial())
         """
-        return sum(c * f.factorial() for c,f in self.term_list)
+        return sum(c * f.factorial() for c, f in self.term_list)
 
-    def sign(self) -> 'ForestSum':
+    def sign(self) -> "ForestSum":
         """
         Returns the forest sum where every forest is replaced by its
         signed value, :math:`(-1)^{|f|} f`.
@@ -1214,9 +1245,9 @@ class ForestSum:
             s = Tree([[[]],[]]) * Tree([[]]) + 2 * Tree([])
             kr.display(s.sign())
         """
-        return ForestSum(tuple((-c if f.nodes() % 2 else c, f) for c,f in self.term_list))
+        return ForestSum(tuple((-c if f.nodes() % 2 else c, f) for c, f in self.term_list))
 
-    def __mul__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'ForestSum':
+    def __mul__(self, other: Union[int, float, "Tree", "Forest", "ForestSum"]) -> "ForestSum":
         """
         Multiplies a ForestSum by a scalar, Tree, Forest or ForestSum, returning a ForestSum.
 
@@ -1237,25 +1268,28 @@ class ForestSum:
 
     def _mul_impl(self, other, *, reverse):
         if _is_scalar(other):
-            new_term_list = tuple( (c * other, f) for c, f in self.term_list )
+            new_term_list = tuple((c * other, f) for c, f in self.term_list)
         elif isinstance(other, (TreeLike, ForestLike)):
             _check_compatible(self, other)
             if reverse:
-                new_term_list = tuple( (c, other * f) for c, f in self.term_list )
+                new_term_list = tuple((c, other * f) for c, f in self.term_list)
             else:
-                new_term_list = tuple( (c, f * other) for c, f in self.term_list )
+                new_term_list = tuple((c, f * other) for c, f in self.term_list)
         elif isinstance(other, ForestSum):
             _check_compatible(self, other)
-            left, right = (other.term_list, self.term_list) if reverse else (self.term_list, other.term_list)
-            new_term_list = tuple( (c1 * c2, f1 * f2) for c1, f1 in left for c2, f2 in right if c1 != 0 and c2 != 0)
+            left, right = (
+                (other.term_list, self.term_list) if reverse else (self.term_list, other.term_list)
+            )
+            new_term_list = tuple(
+                (c1 * c2, f1 * f2) for c1, f1 in left for c2, f2 in right if c1 != 0 and c2 != 0
+            )
         else:
             raise TypeError("Cannot multiply ForestSum and " + str(type(other)))
 
         out = ForestSum(new_term_list) if new_term_list else ZERO_FOREST_SUM
         return out.simplify()
 
-
-    def __pow__(self, n : int) -> 'ForestSum':
+    def __pow__(self, n: int) -> "ForestSum":
         """
         Returns the :math:`n^{th}` power of a forest sum for a positive integer :math:`n`.
 
@@ -1279,12 +1313,12 @@ class ForestSum:
             return EMPTY_FOREST_SUM
 
         temp = self
-        for _ in range(n-1):
+        for _ in range(n - 1):
             temp = temp * self
 
         return temp.simplify()
 
-    def __add__(self, other : Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'ForestSum':
+    def __add__(self, other: Union[int, float, "Tree", "Forest", "ForestSum"]) -> "ForestSum":
         """
         Adds a ForestSum to a scalar, Tree, Forest or ForestSum.
 
@@ -1314,7 +1348,7 @@ class ForestSum:
         return out.simplify()
 
     def __sub__(self, other):
-        return self + (- other)
+        return self + (-other)
 
     def __rsub__(self, other):
         return (-self) + other
@@ -1325,12 +1359,11 @@ class ForestSum:
         return ForestSum(tuple((-c, f) for c, f in self.term_list))
 
     def equals(self, other):
-        _lazy_count(self, 'term_list')
-        _lazy_count(other, 'term_list')
+        _lazy_count(self, "term_list")
+        _lazy_count(other, "term_list")
         return self.count == other.count
 
-
-    def __eq__(self, other : 'ForestSum') -> bool:
+    def __eq__(self, other: "ForestSum") -> bool:
         """
         Compares the forest sum with another forest sum and returns true if
         they represent the same forest sum, regardless of possible reorderings
@@ -1358,17 +1391,17 @@ class ForestSum:
             return self.equals(other.as_forest_sum())
         if isinstance(other, ForestSum):
             return self.equals(other)
-        if isinstance(other, TreeLike) and hasattr(other, 'as_forest_sum'):
+        if isinstance(other, TreeLike) and hasattr(other, "as_forest_sum"):
             return self.equals(other.as_forest_sum())
-        if isinstance(other, ForestLike) and hasattr(other, 'as_forest_sum'):
+        if isinstance(other, ForestLike) and hasattr(other, "as_forest_sum"):
             return self.equals(other.as_forest_sum())
         return NotImplemented
 
-    def singleton_reduced(self) -> 'ForestSum':
+    def singleton_reduced(self) -> "ForestSum":
         """
         Removes redundant occurrences of the single-node tree in each forest of the
         forest sum. If the forest contains a tree with more than one node, removes
-        all occurences of the single-node tree. Otherwise, replaces it with the
+        all occurrences of the single-node tree. Otherwise, replaces it with the
         single-node tree.
 
         :return: Singleton-reduced forest sum
@@ -1386,7 +1419,9 @@ class ForestSum:
     def as_forest_sum(self):
         return self
 
-    def __matmul__(self, other: Union[int, float, 'Tree', 'Forest', 'ForestSum']) -> 'TensorProductSum':
+    def __matmul__(
+        self, other: Union[int, float, "Tree", "Forest", "ForestSum"]
+    ) -> "TensorProductSum":
         """
         Returns the tensor product of a ForestSum and a scalar, Tree, Forest or ForestSum.
 
@@ -1427,17 +1462,21 @@ class ForestSum:
     def __getitem__(self, i):
         return self.term_list[i]
 
+
 ##############################################
 ##############################################
 
 try:
     import sympy as _sympy
+
     _SCALAR_TYPES = (numbers.Real, _sympy.Expr)
 except ImportError:
     _SCALAR_TYPES = (numbers.Real,)
 
+
 def _is_scalar(obj):
     return isinstance(obj, _SCALAR_TYPES)
+
 
 def _is_tree_or_forest(obj):
     return isinstance(obj, (TreeLike, ForestLike))
@@ -1453,13 +1492,15 @@ def _coerce_to_forest(obj):
         return obj.as_ordered_forest()
     raise TypeError(f"Cannot coerce {type(obj)} to forest")
 
+
 EMPTY_TREE = Tree(None)
 EMPTY_FOREST = Forest((EMPTY_TREE,))
-EMPTY_FOREST_SUM = ForestSum( ( (1, EMPTY_FOREST), ) )
+EMPTY_FOREST_SUM = ForestSum(((1, EMPTY_FOREST),))
 ZERO_FOREST_SUM = ForestSum(())
 
 ##############################################
 ##############################################
+
 
 @dataclass(frozen=True)
 class TensorProductSum:
@@ -1479,18 +1520,22 @@ class TensorProductSum:
         tp = Tree([]) @ Tree([[]]) - 2 * Tree([[],[]]) @ Tree(None)
         kr.display(tp)
     """
-    term_list: Union[tuple, list, None] #(c, f1, f2)
-    count : Counter = None
-    hash_ : int = None
+
+    term_list: Union[tuple, list, None]  # (c, f1, f2)
+    count: Counter = None
+    hash_: int = None
 
     def __post_init__(self):
         tuple_list = []
         for x in self.term_list:
             if not (_is_scalar(x[0]) and _is_tree_or_forest(x[1]) and _is_tree_or_forest(x[2])):
-                raise TypeError("Terms must be tuples of type (scalar, TreeLike | ForestLike, TreeLike | ForestLike)")
+                raise TypeError(
+                    "Terms must be tuples of type "
+                    "(scalar, TreeLike | ForestLike, TreeLike | ForestLike)"
+                )
             tuple_list.append((x[0], _coerce_to_forest(x[1]), _coerce_to_forest(x[2])))
         tuple_list = tuple(tuple_list)
-        object.__setattr__(self, 'term_list', tuple_list)
+        object.__setattr__(self, "term_list", tuple_list)
 
     __copy__ = _frozen_copy
     __deepcopy__ = _frozen_deepcopy
@@ -1503,21 +1548,26 @@ class TensorProductSum:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
-    def simplify(self) -> 'TensorProductSum':
+    def simplify(self) -> "TensorProductSum":
         """
         Simplify the tensor product sum by removing redundant empty trees
         and cancelling terms where applicable.
 
-        :return: Reduces tensor product sum
+        :return: Reduced tensor product sum
         :rtype: TensorProductSum
 
         **Example usage:**
 
         .. kauri-exec::
 
-            tp1 = Tree([[],[[]]]) @ (Tree([]) * Tree(None)) + Tree([]) @ Tree([[]]) - Tree([]) @ Tree([[]])
+            tp1 = (
+                Tree([[],[[]]]) @ (Tree([]) * Tree(None))
+                + Tree([]) @ Tree([[]])
+                - Tree([]) @ Tree([[]])
+            )
             tp2 = tp1.simplify() # Tree([[],[[]]]) @ Tree([])
         """
         new_term_list = []
@@ -1537,11 +1587,11 @@ class TensorProductSum:
         result = tuple(term for term in new_term_list if term[0] != 0)
         return TensorProductSum(result)
 
-    def singleton_reduced(self) -> 'TensorProductSum':
+    def singleton_reduced(self) -> "TensorProductSum":
         """
         Removes redundant occurrences of the single-node tree in each forest of the
         tensor product sum. If the forest contains a tree with more than one node, removes
-        all occurences of the single-node tree. Otherwise, replaces it with the
+        all occurrences of the single-node tree. Otherwise, replaces it with the
         single-node tree.
 
         :return: Singleton-reduced tensor product sum
@@ -1554,9 +1604,13 @@ class TensorProductSum:
             s1 = (Tree([]) * Tree([[],[]])) @ (Tree([]) * Tree([]) * Tree([]))
             kr.display(s1, '\u2192', s1.singleton_reduced())
         """
-        return TensorProductSum(tuple((c, f1.singleton_reduced(), f2.singleton_reduced()) for c, f1, f2 in self.term_list))
+        return TensorProductSum(
+            tuple(
+                (c, f1.singleton_reduced(), f2.singleton_reduced()) for c, f1, f2 in self.term_list
+            )
+        )
 
-    def __eq__(self, other : 'TensorProductSum') -> bool:
+    def __eq__(self, other: "TensorProductSum") -> bool:
         """
         Compares the tensor product sum with another tensor product sum and returns true if
         they represent the same sum, regardless of possible reorderings of trees within forests
@@ -1583,14 +1637,14 @@ class TensorProductSum:
             return NotImplemented
         if not isinstance(other, TensorProductSum):
             return NotImplemented
-        _lazy_count(self, 'term_list')
-        _lazy_count(other, 'term_list')
+        _lazy_count(self, "term_list")
+        _lazy_count(other, "term_list")
         return self.count == other.count
 
     def __hash__(self):
-        return _lazy_hash(self, 'term_list')
+        return _lazy_hash(self, "term_list")
 
-    def __add__(self, other : 'TensorProductSum') -> 'TensorProductSum':
+    def __add__(self, other: "TensorProductSum") -> "TensorProductSum":
         """
         Adds two tensor product sums, or adds a scalar (treated as scalar * (empty ⊗ empty)).
 
@@ -1602,7 +1656,9 @@ class TensorProductSum:
         if _is_scalar(other):
             if other == 0:
                 return self
-            return TensorProductSum(self.term_list + ((other, EMPTY_FOREST, EMPTY_FOREST),)).simplify()
+            return TensorProductSum(
+                self.term_list + ((other, EMPTY_FOREST, EMPTY_FOREST),)
+            ).simplify()
         raise TypeError("Cannot add TensorProductSum and " + str(type(other)))
 
     def __neg__(self):
@@ -1611,7 +1667,7 @@ class TensorProductSum:
     def __sub__(self, other):
         return self + (-other)
 
-    def __mul__(self, other : Union[int, float, 'TensorProductSum']) -> 'TensorProductSum':
+    def __mul__(self, other: Union[int, float, "TensorProductSum"]) -> "TensorProductSum":
         """
         Multiplies a tensor product sum by a scalar or tensor product sum.
 
@@ -1637,8 +1693,7 @@ class TensorProductSum:
     __rmul__ = __mul__
 
     def __iter__(self):
-        for c, f1, f2 in self.term_list:
-            yield c, f1, f2
+        yield from self.term_list
 
     def __len__(self):
         return len(self.term_list)
@@ -1663,7 +1718,6 @@ class TensorProductSum:
         return max((max(f1.colors(), f2.colors()) for _, f1, f2 in self.term_list), default=0)
 
 
-######################################
 @total_ordering
 @dataclass(frozen=True)
 class PlanarTree:
@@ -1710,7 +1764,9 @@ class PlanarTree:
         return _nodes(self.unlabelled_repr)
 
     def factorial(self) -> int:
-        """Compute the tree factorial for a planar tree. Uses the same recursion as ``Tree.factorial()``.
+        """Compute the tree factorial for a planar tree.
+
+        Uses the same recursion as ``Tree.factorial()``.
 
         **Example usage:**
 
@@ -1761,7 +1817,9 @@ class PlanarTree:
         return self.factorial() / math.factorial(self.nodes())
 
     def alpha(self) -> int:
-        """Number of monotone labellings (up to symmetry). Since sigma=1 for planar trees, equals ``beta() / factorial()``.
+        """Number of monotone labellings (up to symmetry).
+
+        Since sigma=1 for planar trees, equals ``beta() / factorial()``.
 
         **Example usage:**
 
@@ -1773,7 +1831,9 @@ class PlanarTree:
         return self.beta() // self.factorial()
 
     def beta(self) -> int:
-        """Number of distinct labellings (up to symmetry). Since sigma=1 for planar trees, equals ``nodes()!``.
+        """Number of distinct labellings (up to symmetry).
+
+        Since sigma=1 for planar trees, equals ``nodes()!``.
 
         **Example usage:**
 
@@ -1784,7 +1844,7 @@ class PlanarTree:
         """
         return math.factorial(self.nodes())
 
-    def unjoin(self) -> 'NoncommutativeForest':
+    def unjoin(self) -> "NoncommutativeForest":
         """For a tree t = [t_1, ..., t_k], returns the forest t_1 ... t_k (the B- map).
 
         **Example usage:**
@@ -1800,7 +1860,7 @@ class PlanarTree:
             return EMPTY_ORDERED_FOREST
         return NoncommutativeForest(tuple(PlanarTree(rep) for rep in self.list_repr[:-1]))
 
-    def unlabelled(self) -> 'PlanarTree':
+    def unlabelled(self) -> "PlanarTree":
         """Returns the unlabelled version of the tree.
 
         **Example usage:**
@@ -1812,11 +1872,11 @@ class PlanarTree:
         """
         return PlanarTree(self.unlabelled_repr)
 
-    def as_ordered_forest(self) -> 'OrderedForest':
+    def as_ordered_forest(self) -> "OrderedForest":
         """Returns the tree as a single-tree ordered (noncommutative) forest."""
         return OrderedForest((self,))
 
-    def as_forest(self) -> 'OrderedForest':
+    def as_forest(self) -> "OrderedForest":
         """Returns the tree as a single-tree ordered (noncommutative) forest.
 
         Alias for :meth:`as_ordered_forest`, provided for API parity with :meth:`Tree.as_forest`.
@@ -1883,7 +1943,9 @@ class PlanarTree:
 
     def __add__(self, other):
         if _is_scalar(other):
-            return ForestSum(((1, self.as_ordered_forest()), (other, EMPTY_ORDERED_FOREST))).simplify()
+            return ForestSum(
+                ((1, self.as_ordered_forest()), (other, EMPTY_ORDERED_FOREST))
+            ).simplify()
         if isinstance(other, (PlanarTree, NoncommutativeForest)):
             return ForestSum(((1, self), (1, other))).simplify()
         if isinstance(other, ForestSum):
@@ -1931,6 +1993,7 @@ class PlanarTree:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
     def level_sequence(self) -> list:
@@ -1993,7 +2056,7 @@ class PlanarTree:
         """Two planar trees are equal iff their list representations match exactly."""
         return self.list_repr == other_tree.list_repr
 
-    def __next__(self) -> 'PlanarTree':
+    def __next__(self) -> "PlanarTree":
         """Generates the next planar tree in lexicographic order of level sequences.
 
         .. note::
@@ -2015,7 +2078,10 @@ class PlanarTree:
         if self.list_repr is None:
             return PlanarTree([])
         if self._max_color > 0:
-            warnings.warn("Calling next() on a labelled tree will ignore the labelling.")
+            warnings.warn(
+                "Calling next() on a labelled tree will ignore the labelling.",
+                stacklevel=2,
+            )
 
         layout = self.level_sequence()
         next_ = _next_planar_layout(layout)
@@ -2057,7 +2123,7 @@ class NoncommutativeForest:
     def __getitem__(self, index: int) -> PlanarTree:
         return self.tree_list[index]
 
-    def simplify(self) -> 'NoncommutativeForest':
+    def simplify(self) -> "NoncommutativeForest":
         """Removes empty trees from the forest, preserving order.
 
         **Example usage:**
@@ -2100,7 +2166,7 @@ class NoncommutativeForest:
         """
         return len(self.tree_list)
 
-    def singleton_reduced(self) -> 'NoncommutativeForest':
+    def singleton_reduced(self) -> "NoncommutativeForest":
         """Remove single-node trees from the forest, preserving order.
 
         **Example usage:**
@@ -2113,7 +2179,10 @@ class NoncommutativeForest:
             kr.display(f2, '\u2192', f2.singleton_reduced())
         """
         if self.colors() > 1:
-            warnings.warn("Singleton reduced representation will not respect colorings")
+            warnings.warn(
+                "Singleton reduced representation will not respect colorings",
+                stacklevel=2,
+            )
         out = self.simplify()
         if len(out.tree_list) > 1:
             new_tree_list = tuple(t for t in out.tree_list if len(t.list_repr) != 1)
@@ -2145,6 +2214,7 @@ class NoncommutativeForest:
 
     def _repr_svg_(self):
         from .display import _to_svg
+
         return _to_svg(self)
 
     def colors(self) -> int:
@@ -2174,23 +2244,31 @@ class NoncommutativeForest:
         elif isinstance(other, ForestSum):
             _check_compatible(self, other)
             terms = tuple(
-                (coeff, NoncommutativeForest(
-                    (forest.tree_list + self.tree_list) if prepend
-                    else (self.tree_list + forest.tree_list)
-                ).simplify())
+                (
+                    coeff,
+                    NoncommutativeForest(
+                        (forest.tree_list + self.tree_list)
+                        if prepend
+                        else (self.tree_list + forest.tree_list)
+                    ).simplify(),
+                )
                 for coeff, forest in other.term_list
             )
             return ForestSum(terms).simplify()
         else:
             _check_compatible(self, other)
-            side = (f"{type(other)} and NoncommutativeForest" if prepend
-                    else f"NoncommutativeForest and {type(other)}")
+            side = (
+                f"{type(other)} and NoncommutativeForest"
+                if prepend
+                else f"NoncommutativeForest and {type(other)}"
+            )
             raise TypeError(f"Cannot multiply {side}")
         trees = (other_trees + self.tree_list) if prepend else (self.tree_list + other_trees)
         return NoncommutativeForest(trees).simplify()
 
     def __mul__(self, other):
-        """Multiplies a noncommutative forest by a scalar, PlanarTree, NoncommutativeForest or ForestSum.
+        """Multiply a noncommutative forest by a scalar, PlanarTree, NoncommutativeForest,
+        or ForestSum.
 
         **Example usage:**
 
@@ -2230,7 +2308,8 @@ class NoncommutativeForest:
 
         .. kauri-exec::
 
-            t = 2 + PlanarTree([[]]) + NoncommutativeForest([PlanarTree([]), PlanarTree([[],[[]]]) ])
+            f = NoncommutativeForest([PlanarTree([]), PlanarTree([[],[[]]])])
+            t = 2 + PlanarTree([[]]) + f
             kr.display(t)
         """
         if _is_scalar(other):
@@ -2307,14 +2386,17 @@ class NoncommutativeForest:
             return TensorProductSum(((1, self, _coerce_to_forest(other)),))
         if isinstance(other, ForestSum):
             return TensorProductSum(tuple((c, self, f) for c, f in other))
-        raise TypeError("Cannot take tensor product of NoncommutativeForest and " + str(type(other)))
+        raise TypeError(
+            "Cannot take tensor product of NoncommutativeForest and " + str(type(other))
+        )
 
     def as_forest_sum(self):
         """Returns the forest as a ForestSum with coefficient 1."""
         return ForestSum(((1, self),))
 
     def join(self, root_color=0):
-        """Joins the forest into a single planar tree by connecting all trees to a new root (the B+ map).
+        """Join the forest into a single planar tree by connecting all trees to a new root
+        (the B+ map).
 
         **Example usage:**
 
@@ -2342,6 +2424,7 @@ _CROSS_TYPE_HINT = (
     "or Tree/Forest with non-planar algebras (gl, bck, cem)."
 )
 
+
 def _is_planar_obj(obj):
     """Return True if obj is planar, False if non-planar, None if unknown."""
     if isinstance(obj, (PlanarTree, NoncommutativeForest)):
@@ -2349,13 +2432,14 @@ def _is_planar_obj(obj):
     if isinstance(obj, (Tree, CommutativeForest)):
         return False
     if isinstance(obj, ForestSum):
-        for c, f in obj.term_list:
+        for _, f in obj.term_list:
             if isinstance(f, NoncommutativeForest):
                 return True
             if isinstance(f, CommutativeForest):
                 return False
         return None
     return None
+
 
 def _check_compatible(a, b):
     """Raise TypeError if a and b mix planar and non-planar types."""

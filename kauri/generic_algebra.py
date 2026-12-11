@@ -29,6 +29,7 @@ Two forest-extension conventions coexist here:
   ``kauri.mkw.forest_coproduct_impl``).  This split is essential for
   associative iterated convolution on the MKW Hopf algebra.
 """
+
 import math
 from fractions import Fraction
 
@@ -39,8 +40,9 @@ def sign_factor(t) -> int:
     """Return the scalar sign ``(-1)^|t|``."""
     return 1 if t.nodes() % 2 == 0 else -1
 
+
 def forest_apply(f, func):
-    # Apply a function func multiplicatively to a forest f
+    """Apply a function ``func`` multiplicatively to a forest ``f``."""
     it = iter(f.tree_list)
     out = func(next(it))
     for t in it:
@@ -50,9 +52,12 @@ def forest_apply(f, func):
         out = out.simplify()
     return out
 
+
 def anti_forest_apply(f, func):
-    # Apply func to each tree in forest f in reversed order (anti-homomorphism).
-    # S(t1 * t2 * ... * tk) = S(tk) * ... * S(t2) * S(t1)
+    """Apply ``func`` to each tree in forest ``f`` in reversed order (anti-homomorphism).
+
+    Computes ``S(t1 * t2 * ... * tk) = S(tk) * ... * S(t2) * S(t1)``.
+    """
     it = reversed(f.tree_list)
     out = func(next(it))
     for t in it:
@@ -61,8 +66,9 @@ def anti_forest_apply(f, func):
         out = out.simplify()
     return out
 
+
 def forest_sum_apply(fs, func):
-    # Applies a function func linearly and multiplicatively to a forest sum fs
+    """Apply a function ``func`` linearly and multiplicatively to a forest sum ``fs``."""
     out = 0
     for c, f in fs.term_list:
         it = iter(f.tree_list)
@@ -75,8 +81,9 @@ def forest_sum_apply(fs, func):
         out = out.simplify()
     return out
 
+
 def anti_forest_sum_apply(fs, func):
-    # Same as forest_sum_apply but with reversed tree order (anti-homomorphism)
+    """Same as :func:`forest_sum_apply` but with reversed tree order (anti-homomorphism)."""
     out = 0
     for c, f in fs.term_list:
         it = reversed(f.tree_list)
@@ -89,8 +96,9 @@ def anti_forest_sum_apply(fs, func):
         out = out.simplify()
     return out
 
+
 def apply_map(t, func, anti=False):
-    # Applies a function func as a linear multiplicative map to a Forest or ForestSum t
+    """Apply ``func`` as a linear multiplicative map to a Tree, Forest, or ForestSum."""
     if isinstance(t, ForestLike):
         return anti_forest_apply(t, func) if anti else forest_apply(t, func)
     if isinstance(t, ForestSumLike):
@@ -136,8 +144,7 @@ def mkw_convolution_func(x, f_fn, g_fn, tree_coproduct, forest_coproduct):
     if isinstance(x, ForestSumLike):
         out = 0
         for c, f in x.term_list:
-            out = out + c * mkw_convolution_func(
-                f, f_fn, g_fn, tree_coproduct, forest_coproduct)
+            out = out + c * mkw_convolution_func(f, f_fn, g_fn, tree_coproduct, forest_coproduct)
         return out
 
     if isinstance(x, ForestLike):
@@ -148,8 +155,7 @@ def mkw_convolution_func(x, f_fn, g_fn, tree_coproduct, forest_coproduct):
             return f_fn(empty) * g_fn(empty)
         if len(trees) == 1:
             # Single-tree forest: reduce to tree-coproduct case
-            return mkw_convolution_func(
-                trees[0], f_fn, g_fn, tree_coproduct, forest_coproduct)
+            return mkw_convolution_func(trees[0], f_fn, g_fn, tree_coproduct, forest_coproduct)
         cp = forest_coproduct(x)
     else:
         # A Tree/PlanarTree
@@ -161,9 +167,9 @@ def mkw_convolution_func(x, f_fn, g_fn, tree_coproduct, forest_coproduct):
     return out
 
 
-def mkw_convolution_power(x, f_fn, exponent,
-                          tree_coproduct, forest_coproduct,
-                          counit_fn, antipode_fn):
+def mkw_convolution_power(
+    x, f_fn, exponent, tree_coproduct, forest_coproduct, counit_fn, antipode_fn
+):
     """MKW convolution power ``f^n`` evaluated at ``x`` (tree or forest).
 
     ``exponent == 0`` returns the counit.  Positive exponents are computed
@@ -176,11 +182,12 @@ def mkw_convolution_power(x, f_fn, exponent,
     if exponent == 1:
         return f_fn(x)
     if exponent < 0:
+
         def inv_fn(y):
             return mkw_convolution_power(
-                y, f_fn, -exponent,
-                tree_coproduct, forest_coproduct,
-                counit_fn, antipode_fn)
+                y, f_fn, -exponent, tree_coproduct, forest_coproduct, counit_fn, antipode_fn
+            )
+
         # S(x) is a ForestSum — apply inv_fn linearly over it
         s_x = antipode_fn(x)
         return mkw_apply(s_x, inv_fn)
@@ -188,11 +195,10 @@ def mkw_convolution_power(x, f_fn, exponent,
     # exponent > 1: iterate
     def rec_fn(y):
         return mkw_convolution_power(
-            y, f_fn, exponent - 1,
-            tree_coproduct, forest_coproduct,
-            counit_fn, antipode_fn)
-    return mkw_convolution_func(
-        x, f_fn, rec_fn, tree_coproduct, forest_coproduct)
+            y, f_fn, exponent - 1, tree_coproduct, forest_coproduct, counit_fn, antipode_fn
+        )
+
+    return mkw_convolution_func(x, f_fn, rec_fn, tree_coproduct, forest_coproduct)
 
 
 def mkw_shuffle_symmetric_value(x, tree_fn):
@@ -237,26 +243,26 @@ def mkw_base_char_func(tree_fn):
     or forest) and satisfies the :func:`mkw_apply` contract — so it can
     be fed directly into :func:`mkw_convolution_func`.
     """
+
     def char(x):
         return mkw_shuffle_symmetric_value(x, tree_fn)
+
     return char
 
 
 def _default_mul(a, b):
     return a * b
 
+
 def func_product(t, func1, func2, coproduct, singleton_reduce=False, product=None, anti1=False):
-    # Given the coproduct of some hopf algebra, and two functions func1 and func2,
-    # computes the function product evaluated at a tree t, defined by
-    # \\mu \\circ (func1 \\otimes func2) \\circ \\Delta (t)
-    # where Delta is the coproduct and mu is the algebra multiplication.
-    #
-    # If singleton_reduce=True, applies singleton_reduced() to the result.
-    # This is needed for algebras where the single-node tree is the unit (CEM, GL, PGL).
-    #
-    # product: optional binary function for combining results. If None, uses
-    #   forest juxtaposition (*). For GL/PGL, pass the grafting product.
-    # anti1: if True, extend func1 to forests as an anti-homomorphism (reversed order).
+    r"""Compute the convolution product ``\mu \circ (func1 \otimes func2) \circ \Delta(t)``.
+
+    :param singleton_reduce: If True, apply ``singleton_reduced()`` to the result
+        (needed for algebras where the single-node tree is the unit: CEM, GL, PGL).
+    :param product: Optional binary function for combining results. If None, uses
+        forest juxtaposition (``*``). For GL/PGL, pass the grafting product.
+    :param anti1: If True, extend ``func1`` to forests as an anti-homomorphism.
+    """
 
     cp = coproduct(t)
     if len(cp) == 0:
@@ -277,22 +283,39 @@ def func_product(t, func1, func2, coproduct, singleton_reduce=False, product=Non
 
     return out
 
-def func_power(t, func, exponent, coproduct, counit, antipode, singleton_reduce=False, product=None, anti1=False):
-    # Given the coproduct, counit and antipode of some hopf algebra,
-    # computes the power of func, where the product of functions is
-    # defined as above, and f^{-1} = f \\circ antipode.
+
+def func_power(
+    t,
+    func,
+    exponent,
+    coproduct,
+    counit,
+    antipode,
+    singleton_reduce=False,
+    product=None,
+    anti1=False,
+):
+    r"""Compute the convolution power of ``func``, with ``f^{-1} = f \circ antipode``."""
 
     if exponent == 0:
         res = counit(t)
     elif exponent == 1:
         res = func(t)
     elif exponent < 0:
+
         def m(x):
-            return func_power(x, func, -exponent, coproduct, counit, antipode, singleton_reduce, product, anti1)
+            return func_power(
+                x, func, -exponent, coproduct, counit, antipode, singleton_reduce, product, anti1
+            )
+
         res = forest_sum_apply(antipode(t), m)
     else:
+
         def m(x):
-            return func_power(x, func, exponent - 1, coproduct, counit, antipode, singleton_reduce, product, anti1)
+            return func_power(
+                x, func, exponent - 1, coproduct, counit, antipode, singleton_reduce, product, anti1
+            )
+
         res = func_product(t, func, m, coproduct, singleton_reduce, product, anti1)
 
     if isinstance(res, (ForestLike, ForestSumLike)):

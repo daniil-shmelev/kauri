@@ -1,16 +1,28 @@
 import unittest
-from kauri import (Tree, PlanarTree, OrderedForest, ident, bck,
-                   trees_of_order, colored_trees_of_order, colored_trees_up_to_order,
-                   planar_trees_of_order,
-                   colored_planar_trees_of_order, colored_planar_trees_up_to_order,
-                   ordered_forests_of_order, colored_ordered_forests_of_order,
-                   colored_ordered_forests_up_to_order, colored_ordered_forests,
-                   colored_ordered_forest_to_idx, idx_to_colored_ordered_forest)
-from kauri.utils import _list_repr_to_color_sequence, _apply_color_sequence
+
+from kauri import (
+    OrderedForest,
+    PlanarTree,
+    Tree,
+    bck,
+    colored_ordered_forest_to_idx,
+    colored_ordered_forests,
+    colored_ordered_forests_of_order,
+    colored_ordered_forests_up_to_order,
+    colored_planar_trees_of_order,
+    colored_planar_trees_up_to_order,
+    colored_trees_of_order,
+    colored_trees_up_to_order,
+    ident,
+    idx_to_colored_ordered_forest,
+    ordered_forests_of_order,
+    planar_trees_of_order,
+    trees_of_order,
+)
+from kauri.utils import _apply_color_sequence, _list_repr_to_color_sequence
 
 
 class ColoredTreeGenerationTests(unittest.TestCase):
-
     def test_d1_matches_unlabelled_counts(self):
         """With 1 color, colored trees == unlabelled trees."""
         for n in range(1, 6):
@@ -41,8 +53,7 @@ class ColoredTreeGenerationTests(unittest.TestCase):
         for n in range(1, 5):
             for d in range(1, 4):
                 trees = list(colored_trees_of_order(n, d))
-                self.assertEqual(len(trees), len(set(trees)),
-                                 f"duplicates at order {n}, d={d}")
+                self.assertEqual(len(trees), len(set(trees)), f"duplicates at order {n}, d={d}")
 
     def test_bck_antipode_property(self):
         """antipode * ident == counit for all colored trees up to order 4, d=2."""
@@ -59,7 +70,6 @@ class ColoredTreeGenerationTests(unittest.TestCase):
 
 
 class ColoredPlanarTreeGenerationTests(unittest.TestCase):
-
     def test_d1_matches_uncoloured_counts(self):
         """With 1 color, colored planar trees == uncoloured planar trees."""
         for n in range(1, 6):
@@ -72,7 +82,7 @@ class ColoredPlanarTreeGenerationTests(unittest.TestCase):
         for n in range(1, 6):
             catalan_count = sum(1 for _ in planar_trees_of_order(n))
             for d in range(1, 4):
-                expected = catalan_count * d ** n
+                expected = catalan_count * d**n
                 result = sum(1 for _ in colored_planar_trees_of_order(n, d))
                 self.assertEqual(expected, result, f"order {n}, d={d}")
 
@@ -93,8 +103,7 @@ class ColoredPlanarTreeGenerationTests(unittest.TestCase):
         for n in range(1, 5):
             for d in range(1, 4):
                 trees = list(colored_planar_trees_of_order(n, d))
-                self.assertEqual(len(trees), len(set(trees)),
-                                 f"duplicates at order {n}, d={d}")
+                self.assertEqual(len(trees), len(set(trees)), f"duplicates at order {n}, d={d}")
 
     def test_up_to_order_includes_empty(self):
         """colored_planar_trees_up_to_order(n, d) starts with the empty tree."""
@@ -111,7 +120,6 @@ class ColoredPlanarTreeGenerationTests(unittest.TestCase):
 
 
 class ColoredOrderedForestGenerationTests(unittest.TestCase):
-
     def test_d1_counts_are_next_catalan_numbers(self):
         """Ordered forests with n nodes are counted by Catalan(n)."""
         expected = {0: 1, 1: 1, 2: 2, 3: 5, 4: 14}
@@ -125,7 +133,7 @@ class ColoredOrderedForestGenerationTests(unittest.TestCase):
             uncolored = sum(1 for _ in ordered_forests_of_order(n))
             for d in range(1, 4):
                 colored = sum(1 for _ in colored_ordered_forests_of_order(n, d))
-                self.assertEqual(uncolored * d ** n, colored, f"order {n}, d={d}")
+                self.assertEqual(uncolored * d**n, colored, f"order {n}, d={d}")
 
     def test_yields_ordered_forests(self):
         """All generated objects are OrderedForest instances."""

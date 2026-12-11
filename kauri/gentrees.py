@@ -14,16 +14,28 @@
 # =========================================================================
 
 """
-Functions for generating rooted trees in lexicographic order, based on the algorithms of :cite:`beyer1980constant`.
+Functions for generating rooted trees in lexicographic order, based on the algorithms of
+:cite:`beyer1980constant`.
 """
-from typing import Generator
-from functools import lru_cache, cache
+
+from collections.abc import Generator
+from functools import cache
 from itertools import product
 
-from .trees import Tree, EMPTY_TREE
-from .utils import _level_sequence_to_list_repr, _apply_color_sequence
+from .trees import (
+    EMPTY_ORDERED_FOREST,
+    EMPTY_PLANAR_TREE,
+    Forest,
+    NoncommutativeForest,
+    OrderedForest,
+    PlanarTree,
+    Tree,
+    validate_order,
+)
+from .utils import _apply_color_sequence, _level_sequence_to_list_repr
 
-def trees_up_to_order(order : int) -> Generator[Tree, None, None]:
+
+def trees_up_to_order(order: int) -> Generator[Tree, None, None]:
     """
     Yields the trees up to and including order :math:`n`, ordered by the lexicographic order.
 
@@ -51,7 +63,8 @@ def trees_up_to_order(order : int) -> Generator[Tree, None, None]:
         yield t
         t = next(t)
 
-def trees_of_order(order : int) -> Generator[Tree, None, None]:
+
+def trees_of_order(order: int) -> Generator[Tree, None, None]:
     """
     Yields the trees of order :math:`n`, ordered by the lexicographic order.
 
@@ -76,6 +89,7 @@ def trees_of_order(order : int) -> Generator[Tree, None, None]:
         yield t
         t = next(t)
 
+
 def _ordered_compositions(total: int) -> Generator[tuple[int, ...], None, None]:
     """Yields ordered tuples of positive integers summing to total."""
     if total == 0:
@@ -86,7 +100,7 @@ def _ordered_compositions(total: int) -> Generator[tuple[int, ...], None, None]:
             yield (first, *rest)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _planar_repr_of_order(order: int) -> tuple[tuple, ...]:
     """Canonical tuple representations for planar trees of fixed order."""
     if order == 1:
@@ -115,8 +129,6 @@ def planar_trees_of_order(order: int):
         for i in range(0, len(trees), 10):
             kr.display(*trees[i:i+10])
     """
-    from .trees import EMPTY_PLANAR_TREE, PlanarTree, validate_order
-
     validate_order(order)
     if order == 0:
         yield EMPTY_PLANAR_TREE
@@ -137,8 +149,6 @@ def planar_trees_up_to_order(order: int):
         for i in range(0, len(trees), 10):
             kr.display(*trees[i:i+10])
     """
-    from .trees import validate_order
-
     validate_order(order)
     for current_order in range(order + 1):
         yield from planar_trees_of_order(current_order)
@@ -246,8 +256,6 @@ def colored_planar_trees_of_order(order: int, d: int):
         for i in range(0, len(trees), 10):
             kr.display(*trees[i:i+10])
     """
-    from .trees import PlanarTree, EMPTY_PLANAR_TREE, validate_order
-
     validate_order(order)
     _validate_num_colors(d)
     if order == 0:
@@ -276,8 +284,6 @@ def colored_planar_trees_up_to_order(order: int, d: int):
         for i in range(0, len(trees), 10):
             kr.display(*trees[i:i+10])
     """
-    from .trees import validate_order
-
     validate_order(order)
     _validate_num_colors(d)
     for current_order in range(order + 1):
@@ -290,8 +296,6 @@ def ordered_forests_of_order(order: int):
 
     Order 0 contains only the empty ordered forest.
     """
-    from .trees import validate_order
-
     validate_order(order)
     yield from _ordered_forest_list_exact_cached(order)
 
@@ -299,8 +303,7 @@ def ordered_forests_of_order(order: int):
 @cache
 def _planar_tree_node_pairs(max_order: int) -> tuple:
     return tuple(
-        (tree, tree.nodes()) for tree in planar_trees_up_to_order(max_order)
-        if tree.nodes() != 0
+        (tree, tree.nodes()) for tree in planar_trees_up_to_order(max_order) if tree.nodes() != 0
     )
 
 
@@ -311,8 +314,6 @@ def _ordered_forest_list_exact_cached(order: int) -> tuple:
 
 @cache
 def _ordered_forest_strata_cached(max_order: int) -> tuple:
-    from .trees import EMPTY_ORDERED_FOREST, OrderedForest
-
     tree_pairs = _planar_tree_node_pairs(max_order)
     strata = [(EMPTY_ORDERED_FOREST,)]
     for order in range(1, max_order + 1):
@@ -334,8 +335,6 @@ def ordered_forests_up_to_order(order: int):
     """
     Yields ordered forests of planar rooted trees up to a given total order.
     """
-    from .trees import validate_order
-
     validate_order(order)
     yield from _ordered_forest_list_cached(order)
 
@@ -343,9 +342,7 @@ def ordered_forests_up_to_order(order: int):
 @cache
 def _ordered_forest_list_cached(max_order: int) -> tuple:
     return tuple(
-        forest
-        for stratum in _ordered_forest_strata_cached(max_order)
-        for forest in stratum
+        forest for stratum in _ordered_forest_strata_cached(max_order) for forest in stratum
     )
 
 
@@ -355,8 +352,6 @@ def colored_ordered_forests_of_order(order: int, d: int):
 
     Each node is decorated with a color from {0, ..., d-1}.
     """
-    from .trees import validate_order
-
     validate_order(order)
     _validate_num_colors(d)
     yield from _colored_ordered_forest_list_exact_cached(order, d)
@@ -365,7 +360,8 @@ def colored_ordered_forests_of_order(order: int, d: int):
 @cache
 def _colored_planar_tree_node_pairs(max_order: int, d: int) -> tuple:
     return tuple(
-        (tree, tree.nodes()) for tree in _colored_planar_tree_list_cached(max_order, d)
+        (tree, tree.nodes())
+        for tree in _colored_planar_tree_list_cached(max_order, d)
         if tree.nodes() != 0
     )
 
@@ -377,8 +373,6 @@ def _colored_ordered_forest_list_exact_cached(order: int, d: int) -> tuple:
 
 @cache
 def _colored_ordered_forest_strata_cached(max_order: int, d: int) -> tuple:
-    from .trees import EMPTY_ORDERED_FOREST, OrderedForest
-
     tree_pairs = _colored_planar_tree_node_pairs(max_order, d)
     strata = [(EMPTY_ORDERED_FOREST,)]
     for order in range(1, max_order + 1):
@@ -400,8 +394,6 @@ def colored_ordered_forests_up_to_order(order: int, d: int):
     """
     Yields colored ordered forests up to a given total order with *d* colors.
     """
-    from .trees import validate_order
-
     validate_order(order)
     _validate_num_colors(d)
     yield from _colored_ordered_forest_list_cached(order, d)
@@ -410,6 +402,7 @@ def colored_ordered_forests_up_to_order(order: int, d: int):
 # ---------------------------------------------------------------------------
 # Colored tree indexing
 # ---------------------------------------------------------------------------
+
 
 @cache
 def _colored_tree_list_cached(max_order: int, d: int) -> tuple:
@@ -509,7 +502,9 @@ def idx_to_colored_tree(idx: int, d: int, max_order: int) -> Tree:
     _validate_num_colors(d)
     trees = _colored_tree_list_cached(max_order, d)
     if idx < 0 or idx >= len(trees):
-        raise ValueError(f"idx {idx} out of range [0, {len(trees)}) for d={d}, max_order={max_order}")
+        raise ValueError(
+            f"idx {idx} out of range [0, {len(trees)}) for d={d}, max_order={max_order}"
+        )
     return trees[idx]
 
 
@@ -533,7 +528,9 @@ def colored_planar_tree_to_idx(tree, d: int, max_order: int) -> int:
     _validate_num_colors(d)
     lookup = _colored_planar_tree_lookup_cached(max_order, d)
     if tree not in lookup:
-        raise ValueError(f"Planar tree {tree} not found in enumeration for d={d}, max_order={max_order}")
+        raise ValueError(
+            f"Planar tree {tree} not found in enumeration for d={d}, max_order={max_order}"
+        )
     return lookup[tree]
 
 
@@ -555,7 +552,9 @@ def idx_to_colored_planar_tree(idx: int, d: int, max_order: int):
     _validate_num_colors(d)
     trees = _colored_planar_tree_list_cached(max_order, d)
     if idx < 0 or idx >= len(trees):
-        raise ValueError(f"idx {idx} out of range [0, {len(trees)}) for d={d}, max_order={max_order}")
+        raise ValueError(
+            f"idx {idx} out of range [0, {len(trees)}) for d={d}, max_order={max_order}"
+        )
     return trees[idx]
 
 
@@ -591,7 +590,9 @@ def colored_ordered_forest_to_idx(forest, d: int, max_order: int) -> int:
     _validate_num_colors(d)
     lookup = _colored_ordered_forest_lookup_cached(max_order, d)
     if forest not in lookup:
-        raise ValueError(f"Ordered forest {forest} not found in enumeration for d={d}, max_order={max_order}")
+        raise ValueError(
+            f"Ordered forest {forest} not found in enumeration for d={d}, max_order={max_order}"
+        )
     return lookup[forest]
 
 
@@ -611,7 +612,9 @@ def idx_to_colored_ordered_forest(idx: int, d: int, max_order: int):
     _validate_num_colors(d)
     forests = _colored_ordered_forest_list_cached(max_order, d)
     if idx < 0 or idx >= len(forests):
-        raise ValueError(f"idx {idx} out of range [0, {len(forests)}) for d={d}, max_order={max_order}")
+        raise ValueError(
+            f"idx {idx} out of range [0, {len(forests)}) for d={d}, max_order={max_order}"
+        )
     return forests[idx]
 
 
@@ -626,6 +629,7 @@ def idx_to_colored_ordered_forest(idx: int, d: int, max_order: int):
 # The "canonical" ordering (used by colored_trees_of_order etc.) enumerates
 # by shape first, then colorings.
 # ---------------------------------------------------------------------------
+
 
 def _enumerate_child_indices(target_nodes, min_idx, tree_nodes, total_count, *, ordered):
     """Enumerate tuples of child tree indices whose node counts sum to target_nodes.
@@ -642,7 +646,11 @@ def _enumerate_child_indices(target_nodes, min_idx, tree_nodes, total_count, *, 
         if n > target_nodes:
             break
         for rest in _enumerate_child_indices(
-            target_nodes - n, idx, tree_nodes, total_count, ordered=ordered,
+            target_nodes - n,
+            idx,
+            tree_nodes,
+            total_count,
+            ordered=ordered,
         ):
             yield (idx,) + rest
 
@@ -660,7 +668,11 @@ def _enumerate_trees_recursive(d: int, max_order: int, planar: bool = False) -> 
         else:
             current_count = len(trees)
             for children in _enumerate_child_indices(
-                order - 1, 0, tree_nodes, current_count, ordered=planar,
+                order - 1,
+                0,
+                tree_nodes,
+                current_count,
+                ordered=planar,
             ):
                 if not children:
                     continue
@@ -677,7 +689,6 @@ def _all_recursive_kauri_trees(d: int, max_order: int, planar: bool):
     build the parent directly from cached children, avoiding the O(n^2) blow-up
     of the naive per-tree recursion.
     """
-    from .trees import Tree, Forest, PlanarTree, NoncommutativeForest
     rec = _enumerate_trees_recursive(d, max_order, planar)
     out = [None] * len(rec)
     for i, (_n, label, child_ids) in enumerate(rec):
@@ -693,12 +704,16 @@ def _all_recursive_kauri_trees(d: int, max_order: int, planar: bool):
 def _canonical_to_recursive_permutation_impl(d: int, max_order: int, planar: bool):
     try:
         import numpy as np
-    except ImportError:
-        raise ImportError("Permutation functions require numpy. Install with: pip install kauri[full]")
+    except ImportError as exc:
+        raise ImportError(
+            "Permutation functions require numpy. Install with: pip install kauri[full]"
+        ) from exc
     _validate_num_colors(d)
     rec_kauri = _all_recursive_kauri_trees(d, max_order, planar)
     rec_lookup = {t: i for i, t in enumerate(rec_kauri)}
-    canonical = (_colored_planar_tree_list_cached if planar else _colored_tree_list_cached)(max_order, d)
+    canonical = (_colored_planar_tree_list_cached if planar else _colored_tree_list_cached)(
+        max_order, d
+    )
     perm = [rec_lookup[kt] for kt in canonical[1:]]
     return np.array(perm, dtype=np.int64)
 
@@ -706,9 +721,13 @@ def _canonical_to_recursive_permutation_impl(d: int, max_order: int, planar: boo
 def _recursive_to_canonical_permutation_impl(d: int, max_order: int, planar: bool):
     try:
         import numpy as np
-    except ImportError:
-        raise ImportError("Permutation functions require numpy. Install with: pip install kauri[full]")
-    perm = (planar_canonical_to_recursive_permutation if planar else canonical_to_recursive_permutation)(d, max_order)
+    except ImportError as exc:
+        raise ImportError(
+            "Permutation functions require numpy. Install with: pip install kauri[full]"
+        ) from exc
+    perm = (
+        planar_canonical_to_recursive_permutation if planar else canonical_to_recursive_permutation
+    )(d, max_order)
     inv = np.empty_like(perm)
     inv[perm] = np.arange(len(perm))
     return inv
