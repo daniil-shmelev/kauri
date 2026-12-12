@@ -1,39 +1,51 @@
-Maps
+Maps & Tensor Maps
 ========================
 
-.. automodule:: kauri.maps
+.. automodule:: kauri.hopf.maps
 
-.. autoclass:: kauri.maps.Map
+Linear maps and characters are represented by :class:`Map`. When bound to a
+:class:`~kauri.hopf.algebra.HopfAlgebra` (e.g. via ``bck.character(fn)`` or
+``Map(fn, algebra=bck)``), the operators ``*`` and ``**`` compute convolution
+products and integer convolution powers (including negative exponents for the
+convolution inverse). Pointwise ``+``, ``-``, scalar ``*``, function
+composition ``&``, and associative :math:`n`-fold tensor products ``@`` work
+on both bound and unbound maps.
+
+.. kauri-exec::
+
+   import kauri as kr
+   from kauri import bck, exact_weights, ident
+
+   phi = exact_weights.in_algebra(bck)
+   t = kr.Tree([[], []])
+   print("exact weight :", phi(t))
+   print("phi * phi^-1 :", (phi * (phi ** -1))(t))
+   print("coassociative:", (bck.coproduct @ ident)(bck.coproduct(t))
+                           == (ident @ bck.coproduct)(bck.coproduct(t)))
+
+Map
+---
+
+.. autoclass:: kauri.hopf.maps.Map
    :members:
-   :special-members: __mul__, __pow__, __add__, __matmul__, __and__
+   :special-members: __call__, __mul__, __pow__, __add__, __sub__, __neg__, __and__, __matmul__
 
-Batch evaluation
-----------------
+TensorMap
+---------
 
-Use :meth:`Map.evaluate_many` to evaluate one map on several inputs while
-preserving input order.
+.. autoclass:: kauri.hopf.maps.TensorMap
+   :members:
+   :special-members: __call__, __matmul__, __and__
 
-.. code-block:: python
+Built-in maps
+-------------
 
-    from kauri import Map, trees_of_order
-
-    weights = Map(lambda t: 1 / t.factorial())
-    inputs = tuple(trees_of_order(5))
-
-    serial_values = weights.evaluate_many(inputs)
-    threaded_values = weights.evaluate_many(inputs, workers=4)
-
-
-Instances
-------------
-
-We provide a few common instances of the :class:`Map` class for convenience.
-
-.. autodata:: ident
-    :no-value:
-.. autodata:: sign
-    :no-value:
-.. autodata:: exact_weights
-    :no-value:
-.. autodata:: omega
-    :no-value:
+.. autodata:: kauri.hopf.maps.ident
+   :no-value:
+.. autodata:: kauri.hopf.maps.sign
+   :no-value:
+.. autodata:: kauri.hopf.maps.exact_weights
+   :no-value:
+.. autodata:: kauri.hopf.omega
+   :no-value:
+.. autofunction:: kauri.hopf.maps.sign_factor
