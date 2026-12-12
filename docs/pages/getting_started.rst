@@ -1,14 +1,17 @@
 Getting Started
 ========================
 
-This page walks through the basics of kauri: creating trees, inspecting their
-properties, computing coproducts, and checking Runge--Kutta order conditions.
+This page walks through the essentials of kauri v3: building canonical trees
+and forests, combining them linearly and in tensor products, working with
+Hopf algebras and algebra-bound maps, and checking Runge--Kutta order
+conditions.
 
 Creating and displaying a tree
 -------------------------------
 
-A rooted tree is built from nested lists. The empty list ``[]`` represents a
-leaf (single vertex), and nesting adds branches.
+A rooted tree is constructed from nested lists. The empty list ``[]``
+represents a single-vertex leaf (bullet), and nesting adds child subtrees.
+Non-planar trees canonicalize their children automatically.
 
 .. kauri-exec::
 
@@ -20,66 +23,89 @@ leaf (single vertex), and nesting adds branches.
 Tree properties
 -------------------------------
 
-Every tree carries combinatorial data used in B-series and order condition
-theory.
+Every tree carries combinatorial invariants used in B-series and order
+condition theory.
 
 .. kauri-exec::
 
    import kauri as kr
 
    t = kr.Tree([[], [[]]])
-   print("nodes  :", t.nodes())
+   print("nodes    :", t.nodes())
    print("factorial:", t.factorial())
-   print("sigma  :", t.sigma())
-   print("density :", t.density())
-   print("alpha  :", t.alpha())
+   print("sigma    :", t.sigma())
+   print("density  :", t.density())
+   print("alpha    :", t.alpha())
 
-BCK coproduct
+BCK coproduct and antipode
 -------------------------------
 
-The Butcher--Connes--Kreimer coproduct decomposes a tree into admissible cuts.
+Hopf algebras in kauri are first-class objects exported at top level
+(``bck``, ``cem``, ``gl``, ``nck``, ``pgl``, ``mkw``). The
+Butcher--Connes--Kreimer coproduct decomposes a tree into admissible cuts.
 
 .. kauri-exec::
 
    import kauri as kr
-   import kauri.bck as bck
+   from kauri import bck
 
    t = kr.Tree([[], [[]]])
    kr.display(bck.coproduct(t))
+   kr.display(bck.antipode(t))
+
+Algebra-bound maps and tensor operators
+----------------------------------------
+
+Use ``@`` to form :math:`n`-fold associative tensor products of elements or maps.
+Maps bound to a Hopf algebra support ``*`` (convolution), ``**`` (integer
+convolution powers, including ``-1`` for convolution inverse), ``+``/``-``,
+and ``&`` (function composition).
+
+.. kauri-exec::
+
+   import kauri as kr
+   from kauri import bck, ident
+
+   t = kr.Tree([[], [[]]])
+   # Verify coassociativity: (Delta @ id) o Delta == (id @ Delta) o Delta
+   lhs = (bck.coproduct @ ident)(bck.coproduct(t))
+   rhs = (ident @ bck.coproduct)(bck.coproduct(t))
+   print("coassociative:", lhs == rhs)
+   kr.display(lhs)
 
 Runge--Kutta methods
 -------------------------------
 
-Kauri ships with several predefined Runge--Kutta methods. You can query their
-order and inspect elementary weights.
+Kauri ships with 15+ predefined Runge--Kutta methods. You can inspect their
+order and elementary weights directly.
 
 .. kauri-exec::
 
    import kauri as kr
-   from kauri.rk_methods import rk4
 
-   print("RK4 order:", rk4.order())
-   ew = rk4.elementary_weights_map()
+   print("RK4 order:", kr.rk4.order())
+   ew = kr.rk4.elementary_weights_map()
    for t in kr.trees_of_order(4):
        print(repr(t), "weight:", ew(t))
 
 Enumerating trees
 -------------------------------
 
-Kauri can generate all rooted trees of a given order.
+Kauri enumerates unlabelled, coloured, planar, and ordered forest bases.
 
 .. kauri-exec::
 
    import kauri as kr
 
-   for t in kr.trees_of_order(4):
-       kr.display(t)
+   kr.display(*kr.trees_of_order(4))
 
-Forest arithmetic
--------------------------------
+Forest and linear combination arithmetic
+-----------------------------------------
 
-Multiplying trees produces forests, and adding them produces formal linear
-combinations (forest sums).
+Multiplying trees produces canonical forests (``Forest`` for non-planar trees,
+``OrderedForest`` for planar trees), and adding them produces sparse
+:class:`~kauri.core.linear.LinearCombination` expressions with O(1)
+coefficient lookup.
 
 .. kauri-exec::
 
@@ -90,14 +116,16 @@ combinations (forest sums).
    forest = t1 * t2
    print("Forest:", repr(forest))
 
-   forest_sum = t1 + t2 - 2 * kr.Tree([[], []])
-   print("ForestSum:", repr(forest_sum))
+   expr = t1 + t2 - 2 * kr.Tree([[], []])
+   print("LinearCombination:", repr(expr))
+   print("Coefficient of [[]]:", expr[t2])
 
 Planar trees
 -------------------------------
 
-Planar trees preserve sibling order. Two trees that are equal in the
-non-planar setting can be distinct when planar.
+Planar trees preserve sibling order. Two trees that are identical as
+non-planar :class:`~kauri.core.basis.Tree` objects remain distinct as
+:class:`~kauri.core.basis.PlanarTree` objects.
 
 .. kauri-exec::
 
@@ -106,5 +134,5 @@ non-planar setting can be distinct when planar.
    t1 = kr.PlanarTree([[], [[]]])
    t2 = kr.PlanarTree([[[]], []])
    print("t1 == t2:", t1 == t2)
-   kr.display(t1)
-   kr.display(t2)
+   print("same non-planar shape:", t1.to_nonplanar_tree() == t2.to_nonplanar_tree())
+   kr.display(t1, t2)
