@@ -11,6 +11,7 @@
 ![CI - Test](https://github.com/daniil-shmelev/kauri/actions/workflows/tests.yml/badge.svg)
 ![Read the Docs](https://img.shields.io/readthedocs/kauri)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/daniil-shmelev/kauri?utm_source=badge)
 
 Kauri is a Python package for symbolic and algebraic manipulation of rooted trees, with applications to B-series, Runge-Kutta methods, and backward error analysis. It implements multiple Hopf algebraic structures on both non-planar and planar rooted trees, and provides tools for symbolic computation, visualization, and numerical integration.
 
@@ -222,6 +223,15 @@ mod_eq = phi.modified_equation()
 
 # Preprocessed integrator
 preprocessed = phi.preprocessed_integrator()
+```
+
+## Benchmarks
+
+Performance benchmarks live in `benchmarks/` and run on every pull request with [CodSpeed](https://codspeed.io). To run them locally:
+
+```
+pip install -e ".[full,dev]"
+python -m pytest benchmarks/ --codspeed
 ```
 
 ## Citation
