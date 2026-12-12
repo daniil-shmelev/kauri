@@ -40,6 +40,7 @@ full = [
 ]
 dev = [
   "pytest>=8.0",
+  "pytest-codspeed>=5.1.0",
   "ruff>=0.9.0",
 ]
 
@@ -49,7 +50,7 @@ include = ["kauri*"]
 [tool.ruff]
 target-version = "py39"
 line-length = 100
-src = ["kauri", "unit_tests"]
+src = ["kauri", "unit_tests", "benchmarks"]
 exclude = ["build", "docs/_build", ".venv"]
 
 [tool.ruff.lint]
