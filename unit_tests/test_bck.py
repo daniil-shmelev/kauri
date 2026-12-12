@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2025-2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,12 +15,12 @@
 
 import unittest
 
-from kauri import Map, bck, exact_weights, ident
+from kauri import EMPTY_FOREST, Forest, LinearCombination, Map, bck, exact_weights, ident, sign
 from kauri import Tree as T
-from kauri.bck.bck import antipode_impl, coproduct_impl
 
+E = EMPTY_FOREST
 trees = [
-    T(None),
+    E,
     T([]),
     T([[]]),
     T([[], []]),
@@ -36,17 +36,23 @@ class BCKTests(unittest.TestCase):
     def test_coproduct(self):
         trees_ = [T([]), T([[]]), T([[], []]), T([[[]]])]
         true_coproducts_ = [
-            T([]) @ T() + T() @ T([]),
-            T([[]]) @ T() + T() @ T([[]]) + T([]) @ T([]),
-            T([[], []]) @ T() + T() @ T([[], []]) + 2 * T([]) @ T([[]]) + T([]) * T([]) @ T([]),
-            T([[[]]]) @ T() + T() @ T([[[]]]) + T([[]]) @ T([]) + T([]) @ T([[]]),
+            T([]) @ E + E @ T([]),
+            T([[]]) @ E + E @ T([[]]) + T([]) @ T([]),
+            T([[], []]) @ E + E @ T([[], []]) + 2 * (T([]) @ T([[]])) + (T([]) * T([])) @ T([]),
+            T([[[]]]) @ E + E @ T([[[]]]) + T([[]]) @ T([]) + T([]) @ T([[]]),
         ]
         for t, c in zip(trees_, true_coproducts_):
             self.assertEqual(c, bck.coproduct(t))
 
+    def test_coproduct_forest_and_sum(self):
+        f = T([]) * T([[]])
+        self.assertEqual(bck.coproduct(f), bck.coproduct(T([])) * bck.coproduct(T([[]])))
+        lc = 2 * T([]) - T([[]])
+        self.assertEqual(bck.coproduct(lc), 2 * bck.coproduct(T([])) - bck.coproduct(T([[]])))
+
     def test_antipode(self):
         antipodes = [
-            1 * T(None),
+            E,
             -T([]),
             T([]) * T([]) - T([[]]),
             -T([]) * T([]) * T([]) + 2 * T([[]]) * T([]) - T([[], []]),
@@ -64,9 +70,10 @@ class BCKTests(unittest.TestCase):
         ]
 
         for t, s in zip(trees[:7], antipodes):
-            self.assertEqual(s, bck.antipode(t), repr(t) + " T")
-            self.assertEqual(s, bck.antipode(t.as_forest()), repr(t) + " Forest")
-            self.assertEqual(s, bck.antipode(t.as_forest_sum()), repr(t) + " ForestSum")
+            self.assertEqual(s, bck.antipode(t), repr(t))
+            if isinstance(t, T):
+                self.assertEqual(s, bck.antipode(Forest([t])), f"{t!r} Forest")
+            self.assertEqual(s, bck.antipode(LinearCombination({t: 1})), f"{t!r} LC")
 
     def test_antipode_property(self):
         m1 = bck.antipode * ident
@@ -84,32 +91,30 @@ class BCKTests(unittest.TestCase):
     def test_antipode_squared_2(self):
         f = bck.antipode
         g = f & f
-
         for t in trees[1:]:
-            self.assertEqual(0, ((ident - g) ** t.nodes())(t))
+            self.assertEqual(0, ((bck.bind(ident) - g) ** t.nodes())(t))
 
     def test_antipode_squared_3(self):
         f = bck.antipode
         g = f & f
-
-        h = Map(lambda x: ((ident - g) ** (x.nodes() - 1))(x))
-        m = (ident + f) & h
-
+        h = Map(lambda x: ((bck.bind(ident) - g) ** (x.nodes() - 1))(x), algebra=bck)
+        m = (bck.bind(ident) + f) & h
         for t in trees[1:]:
             self.assertEqual(0, m(t))
 
     def test_exact_weights(self):
-        m1 = exact_weights**2
+        ew = bck.bind(exact_weights)
+        m1 = ew**2
         m2 = Map(lambda x: m1(x) / 2 ** x.nodes())
-        m3 = exact_weights ** (-1)
+        m3 = ew ** (-1)
         m4 = Map(lambda x: m3(x) * (-1) ** x.nodes())
         for t in trees:
-            self.assertAlmostEqual(exact_weights(t), m2(t))
-            self.assertAlmostEqual(exact_weights(t), m4(t))
+            self.assertAlmostEqual(ew(t), m2(t))
+            self.assertAlmostEqual(ew(t), m4(t))
 
     def test_adjoint_flow(self):
         for t in trees:
-            self.assertAlmostEqual(exact_weights(t), exact_weights(bck.antipode(t).sign()))
+            self.assertAlmostEqual(exact_weights(t), exact_weights(sign(bck.antipode(t))))
 
     def test_apply_power(self):
         S = bck.antipode
@@ -119,18 +124,14 @@ class BCKTests(unittest.TestCase):
             self.assertEqual(m1(t), m2(t))
 
     def test_apply_negative_power(self):
-        func_ = Map(lambda x: x**2)
-        func3_ = func_**3
-        func_neg_3_ = func_ ** (-3)
-        m = func3_ * func_neg_3_
+        func_ = bck.map(lambda x: x**2)
+        m = (func_**3) * (func_ ** (-3))
         for t in trees:
             self.assertEqual(bck.counit(t), m(t))
 
     def test_apply_negative_power_scalar(self):
-        func_ = Map(lambda x: x.nodes() if x.list_repr is not None else 1)
-        func3_ = func_**3
-        func_neg_3_ = func_ ** (-3)
-        m = func3_ * func_neg_3_
+        func_ = bck.character(lambda x: 1 if x is E else x.nodes())
+        m = (func_**3) * (func_ ** (-3))
         for t in trees:
             self.assertEqual(bck.counit(t), m(t))
 
@@ -142,108 +143,64 @@ class BCKTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             bck.counit("s")
 
-    # --- Literature-derived tests ---
-    # [CHV] P. Chartier, E. Hairer, G. Vilmart,
-    #       "Algebraic Structures of B-series",
-    #       Found. Comput. Math. 10 (2010), pp. 407-427.
-    #       https://doi.org/10.1007/s10208-010-9065-1
-    # [F]   L. Foissy, "An introduction to Hopf algebras of trees",
-    #       Preprint, Universite de Reims.
-    #       https://www2.mathematik.hu-berlin.de/~kreimer/wp-content/uploads/Foissy.pdf
-
     def test_coproduct_order_4_trident(self):
-        """Δ_CK for [[],[],[]] (root with 3 children).
-        Reference: [F] §1.2, Definition p. 4.
-        """
         expected = (
-            T([[], [], []]) @ T()
-            + T() @ T([[], [], []])
-            + 3 * T([]) @ T([[], []])
-            + 3 * T([]) * T([]) @ T([[]])
-            + T([]) * T([]) * T([]) @ T([])
+            T([[], [], []]) @ E
+            + E @ T([[], [], []])
+            + 3 * (T([]) @ T([[], []]))
+            + 3 * ((T([]) * T([])) @ T([[]]))
+            + (T([]) * T([]) * T([])) @ T([])
         )
         self.assertEqual(expected, bck.coproduct(T([[], [], []])))
 
     def test_coproduct_order_4_asymmetric(self):
-        """Δ_CK for [[],[[]]] (root with leaf and 2-chain subtree).
-        Reference: [F] §1.2.
-        """
         expected = (
-            T([[], [[]]]) @ T()
-            + T() @ T([[], [[]]])
+            T([[], [[]]]) @ E
+            + E @ T([[], [[]]])
             + T([]) @ T([[[]]])
             + T([]) @ T([[], []])
             + T([[]]) @ T([[]])
-            + T([]) * T([[]]) @ T([])
-            + T([]) * T([]) @ T([[]])
+            + (T([]) * T([[]])) @ T([])
+            + (T([]) * T([])) @ T([[]])
         )
         self.assertEqual(expected, bck.coproduct(T([[], [[]]])))
 
     def test_coproduct_order_4_cherry(self):
-        """Δ_CK for [[[],[]]] (root -> child -> two grandchildren).
-        Reference: [F] §1.2.
-        """
         expected = (
-            T([[[], []]]) @ T()
-            + T() @ T([[[], []]])
+            T([[[], []]]) @ E
+            + E @ T([[[], []]])
             + T([[], []]) @ T([])
-            + 2 * T([]) @ T([[[]]])
-            + T([]) * T([]) @ T([[]])
+            + 2 * (T([]) @ T([[[]]]))
+            + (T([]) * T([])) @ T([[]])
         )
         self.assertEqual(expected, bck.coproduct(T([[[], []]])))
 
     def test_coproduct_order_4_tall_ladder(self):
-        """Δ_CK for the 4-node ladder [[[[]]]].
-        Reference: [F] §3.2, p. 20.
-        """
         expected = (
-            T([[[[]]]]) @ T()
+            T([[[[]]]]) @ E
             + T([[[]]]) @ T([])
             + T([[]]) @ T([[]])
             + T([]) @ T([[[]]])
-            + T() @ T([[[[]]]])
+            + E @ T([[[[]]]])
         )
         self.assertEqual(expected, bck.coproduct(T([[[[]]]])))
 
     def test_ladder_coproduct(self):
-        """Δ(l_n) = Σ_{i=0}^{n} l_i ⊗ l_{n-i} for ladder trees.
-        Reference: [F] §3.2, p. 20.
-        """
-        ladders = [T(None), T([]), T([[]]), T([[[]]]), T([[[[]]]])]
+        ladders = [E, T([]), T([[]]), T([[[]]]), T([[[[]]]])]
         for n in range(1, len(ladders)):
-            terms = [ladders[i] @ ladders[n - i] for i in range(n + 1)]
-            expected = terms[0]
-            for t in terms[1:]:
-                expected = expected + t
+            expected = sum((ladders[i] @ ladders[n - i] for i in range(n + 1)), 0)
             self.assertEqual(expected, bck.coproduct(ladders[n]), msg=f"Ladder l_{n}")
 
-    def test_antipode_foissy_order_4_trident(self):
-        """S([[],[],[]]) = ●⁴ - 3●²/ + 3●Y - trident.
-        Reference: [F] Theorem 2, p. 7.
-        """
-        expected = (
-            T([]) ** 4 - 3 * T([[]]) * T([]) * T([]) + 3 * T([[], []]) * T([]) - T([[], [], []])
+    def test_antipode_foissy_order_3_and_4(self):
+        self.assertEqual(
+            T([]) ** 4 - 3 * T([[]]) * T([]) * T([]) + 3 * T([[], []]) * T([]) - T([[], [], []]),
+            bck.antipode(T([[], [], []])),
         )
-        self.assertEqual(expected, bck.antipode(T([[], [], []])))
-
-    def test_antipode_foissy_order_3(self):
-        """S(Y) = -Y + 2●/ - ●³ and S(chain₃) = -chain₃ + 2●/ - ●³.
-        Reference: [F] Theorem 2, p. 7.
-        """
         self.assertEqual(-T([[], []]) + 2 * T([[]]) * T([]) - T([]) ** 3, bck.antipode(T([[], []])))
         self.assertEqual(-T([[[]]]) + 2 * T([[]]) * T([]) - T([]) ** 3, bck.antipode(T([[[]]])))
 
 
-# ===========================================================================
-# Reference tests verified against explicit tables in published papers
-#
-# [B] C. Brouder, "Runge-Kutta methods and renormalization",
-#     Eur. Phys. J. C 12 (2000), 521-534. (arxiv: hep-th/9904014)
-# [FGB] H. Figueroa, J.M. Gracia-Bondia, "On the antipode of Kreimer's
-#       Hopf algebra", Eur. Phys. J. C (2001). (arxiv: hep-th/9912170)
-# ===========================================================================
-
-# Tree definitions for reference tests
+# Reference tables from Brouder (2000) and Figueroa & Gracia-Bondia (2001)
 bullet = T([])
 chain2 = T([[]])
 chain3 = T([[[]]])
@@ -254,271 +211,96 @@ t43 = T([[], [[]]])
 corolla3 = T([[], [], []])
 two_chain2s = T([[[]], [[]]])
 
-# Canonical keys for dict comparison
-B = bullet.sorted_list_repr()
-C2 = chain2.sorted_list_repr()
-C3 = chain3.sorted_list_repr()
-CH = cherry.sorted_list_repr()
-C4 = chain4.sorted_list_repr()
-BC = b_cherry.sorted_list_repr()
-T43 = t43.sorted_list_repr()
-CO3 = corolla3.sorted_list_repr()
-T2C = two_chain2s.sorted_list_repr()
-
-
-def _fk(*reprs):
-    """Build a canonical forest key from tree reprs (sorted by str)."""
-    return tuple(sorted(reprs, key=str))
-
-
-def _tps_dict(tps):
-    """Convert TensorProductSum to {(left_key, right_key): coeff} dict."""
-    d = {}
-    for c, left, right in tps.term_list:
-        lk = _fk(*(t.sorted_list_repr() for t in left.tree_list if t.list_repr is not None))
-        rk = _fk(*(t.sorted_list_repr() for t in right.tree_list if t.list_repr is not None))
-        key = (lk, rk)
-        d[key] = d.get(key, 0) + c
-    return {k: v for k, v in d.items() if v != 0}
-
-
-def _fs_dict(fs):
-    """Convert ForestSum to {forest_key: coeff} dict."""
-    d = {}
-    for c, f in fs.term_list:
-        key = _fk(*(t.sorted_list_repr() for t in f.tree_list if t.list_repr is not None))
-        d[key] = d.get(key, 0) + c
-    return {k: v for k, v in d.items() if v != 0}
-
 
 class BrouderCoproductTests(unittest.TestCase):
-    """[B] BCK coproduct, Appendix lines 1703-1779."""
+    def test_all_brouder_coproducts(self):
+        cases = [
+            (bullet, bullet @ E + E @ bullet),
+            (chain2, chain2 @ E + E @ chain2 + bullet @ bullet),
+            (chain3, chain3 @ E + E @ chain3 + chain2 @ bullet + bullet @ chain2),
+            (
+                cherry,
+                cherry @ E + E @ cherry + (bullet * bullet) @ bullet + 2 * (bullet @ chain2),
+            ),
+            (
+                chain4,
+                chain4 @ E + E @ chain4 + bullet @ chain3 + chain3 @ bullet + chain2 @ chain2,
+            ),
+            (
+                b_cherry,
+                b_cherry @ E
+                + E @ b_cherry
+                + 2 * (bullet @ chain3)
+                + cherry @ bullet
+                + (bullet * bullet) @ chain2,
+            ),
+            (
+                t43,
+                t43 @ E
+                + E @ t43
+                + bullet @ chain3
+                + bullet @ cherry
+                + chain2 @ chain2
+                + (bullet * bullet) @ chain2
+                + (bullet * chain2) @ bullet,
+            ),
+            (
+                corolla3,
+                corolla3 @ E
+                + E @ corolla3
+                + 3 * (bullet @ cherry)
+                + 3 * ((bullet * bullet) @ chain2)
+                + (bullet**3) @ bullet,
+            ),
+        ]
+        for tree, expected in cases:
+            self.assertEqual(bck.coproduct(tree), expected, msg=repr(tree))
 
-    def _check(self, tree, expected):
-        result = _tps_dict(coproduct_impl(tree))
-        self.assertEqual(result, expected, msg=f"BCK coproduct({tree.sorted_list_repr()})")
 
-    def test_bullet(self):
-        """Line 1705: Delta(bullet) = bullet x 1 + 1 x bullet"""
-        self._check(
-            bullet,
-            {
-                (_fk(B), ()): 1,
-                ((), _fk(B)): 1,
-            },
+class BrouderAndFigueroaAntipodeTests(unittest.TestCase):
+    def test_brouder_antipodes(self):
+        cases = [
+            (bullet, -bullet),
+            (chain2, -chain2 + bullet**2),
+            (chain3, -chain3 + 2 * bullet * chain2 - bullet**3),
+            (cherry, -cherry + 2 * bullet * chain2 - bullet**3),
+            (
+                chain4,
+                -chain4 + 2 * bullet * chain3 + chain2**2 - 3 * bullet**2 * chain2 + bullet**4,
+            ),
+            (
+                b_cherry,
+                -b_cherry
+                + 2 * bullet * chain3
+                + bullet * cherry
+                - 3 * bullet**2 * chain2
+                + bullet**4,
+            ),
+            (
+                t43,
+                -t43
+                + bullet * chain3
+                + bullet * cherry
+                + chain2**2
+                - 3 * bullet**2 * chain2
+                + bullet**4,
+            ),
+            (corolla3, -corolla3 + 3 * bullet * cherry - 3 * bullet**2 * chain2 + bullet**4),
+        ]
+        for tree, expected in cases:
+            self.assertEqual(bck.antipode(tree), expected, msg=repr(tree))
+
+    def test_figueroa_two_chain2s_antipode(self):
+        expected = (
+            -two_chain2s
+            + 2 * bullet * t43
+            + 2 * chain2 * chain3
+            - bullet**2 * cherry
+            - 3 * bullet * chain2**2
+            - 2 * bullet**2 * chain3
+            + 4 * bullet**3 * chain2
+            - bullet**5
         )
-
-    def test_chain2(self):
-        """Line 1709: Delta(t2) = t2 x 1 + 1 x t2 + bullet x bullet"""
-        self._check(
-            chain2,
-            {
-                (_fk(C2), ()): 1,
-                ((), _fk(C2)): 1,
-                (_fk(B), _fk(B)): 1,
-            },
-        )
-
-    def test_chain3(self):
-        """Line 1715: Delta(t31) = t31 x 1 + 1 x t31 + t2 x bullet + bullet x t2"""
-        self._check(
-            chain3,
-            {
-                (_fk(C3), ()): 1,
-                ((), _fk(C3)): 1,
-                (_fk(C2), _fk(B)): 1,
-                (_fk(B), _fk(C2)): 1,
-            },
-        )
-
-    def test_cherry(self):
-        """Line 1724: Delta(t32) = t32 x 1 + 1 x t32 + bb x bullet + 2*bullet x t2"""
-        self._check(
-            cherry,
-            {
-                (_fk(CH), ()): 1,
-                ((), _fk(CH)): 1,
-                (_fk(B, B), _fk(B)): 1,
-                (_fk(B), _fk(C2)): 2,
-            },
-        )
-
-    def test_chain4(self):
-        """Line 1733: Delta(t41)"""
-        self._check(
-            chain4,
-            {
-                (_fk(C4), ()): 1,
-                ((), _fk(C4)): 1,
-                (_fk(B), _fk(C3)): 1,
-                (_fk(C3), _fk(B)): 1,
-                (_fk(C2), _fk(C2)): 1,
-            },
-        )
-
-    def test_b_cherry(self):
-        """Line 1744: Delta(t42)"""
-        self._check(
-            b_cherry,
-            {
-                (_fk(BC), ()): 1,
-                ((), _fk(BC)): 1,
-                (_fk(B), _fk(C3)): 2,
-                (_fk(CH), _fk(B)): 1,
-                (_fk(B, B), _fk(C2)): 1,
-            },
-        )
-
-    def test_t43(self):
-        """Line 1755: Delta(t43)"""
-        self._check(
-            t43,
-            {
-                (_fk(T43), ()): 1,
-                ((), _fk(T43)): 1,
-                (_fk(B), _fk(C3)): 1,
-                (_fk(B), _fk(CH)): 1,
-                (_fk(C2), _fk(C2)): 1,
-                (_fk(B, B), _fk(C2)): 1,
-                (_fk(B, C2), _fk(B)): 1,
-            },
-        )
-
-    def test_corolla3(self):
-        """Line 1769: Delta(t44)"""
-        self._check(
-            corolla3,
-            {
-                (_fk(CO3), ()): 1,
-                ((), _fk(CO3)): 1,
-                (_fk(B), _fk(CH)): 3,
-                (_fk(B, B), _fk(C2)): 3,
-                (_fk(B, B, B), _fk(B)): 1,
-            },
-        )
-
-
-class BrouderAntipodeTests(unittest.TestCase):
-    """[B] BCK antipode, Appendix lines 1783-1818."""
-
-    def _check(self, tree, expected):
-        result = _fs_dict(antipode_impl(tree))
-        self.assertEqual(result, expected, msg=f"BCK S({tree.sorted_list_repr()})")
-
-    def test_bullet(self):
-        self._check(bullet, {_fk(B): -1})
-
-    def test_chain2(self):
-        self._check(
-            chain2,
-            {
-                _fk(C2): -1,
-                _fk(B, B): 1,
-            },
-        )
-
-    def test_chain3(self):
-        self._check(
-            chain3,
-            {
-                _fk(C3): -1,
-                _fk(B, C2): 2,
-                _fk(B, B, B): -1,
-            },
-        )
-
-    def test_cherry(self):
-        self._check(
-            cherry,
-            {
-                _fk(CH): -1,
-                _fk(B, C2): 2,
-                _fk(B, B, B): -1,
-            },
-        )
-
-    def test_chain4(self):
-        self._check(
-            chain4,
-            {
-                _fk(C4): -1,
-                _fk(B, C3): 2,
-                _fk(C2, C2): 1,
-                _fk(B, B, C2): -3,
-                _fk(B, B, B, B): 1,
-            },
-        )
-
-    def test_b_cherry(self):
-        self._check(
-            b_cherry,
-            {
-                _fk(BC): -1,
-                _fk(B, C3): 2,
-                _fk(B, CH): 1,
-                _fk(B, B, C2): -3,
-                _fk(B, B, B, B): 1,
-            },
-        )
-
-    def test_t43(self):
-        self._check(
-            t43,
-            {
-                _fk(T43): -1,
-                _fk(B, C3): 1,
-                _fk(B, CH): 1,
-                _fk(C2, C2): 1,
-                _fk(B, B, C2): -3,
-                _fk(B, B, B, B): 1,
-            },
-        )
-
-    def test_corolla3(self):
-        self._check(
-            corolla3,
-            {
-                _fk(CO3): -1,
-                _fk(B, CH): 3,
-                _fk(B, B, C2): -3,
-                _fk(B, B, B, B): 1,
-            },
-        )
-
-
-class FigueroaAntipodeOrder4Tests(unittest.TestCase):
-    """[FGB] BCK antipode cross-check, eq. 2.7 (lines 540-546)."""
-
-    def test_t43_antipode(self):
-        result = _fs_dict(antipode_impl(t43))
-        expected = {
-            _fk(T43): -1,
-            _fk(B, CH): 1,
-            _fk(C2, C2): 1,
-            _fk(B, C3): 1,
-            _fk(B, B, C2): -3,
-            _fk(B, B, B, B): 1,
-        }
-        self.assertEqual(result, expected, msg="BCK S(t43) cross-check with FGB eq. 2.7")
-
-
-class FigueroaAntipodeOrder5Tests(unittest.TestCase):
-    """[FGB] BCK antipode for order-5 tree, lines 551-559."""
-
-    def test_two_chain2s_antipode(self):
-        result = _fs_dict(antipode_impl(two_chain2s))
-        expected = {
-            _fk(T2C): -1,
-            _fk(B, T43): 2,
-            _fk(C2, C3): 2,
-            _fk(B, B, CH): -1,
-            _fk(B, C2, C2): -3,
-            _fk(B, B, C3): -2,
-            _fk(B, B, B, C2): 4,
-            _fk(B, B, B, B, B): -1,
-        }
-        self.assertEqual(result, expected, msg="BCK S(two_chain2s) from FGB lines 551-559")
-
-    def test_two_chain2s_term_count(self):
-        d = _fs_dict(antipode_impl(two_chain2s))
-        self.assertEqual(len(d), 8)
+        res = bck.antipode(two_chain2s)
+        self.assertEqual(res, expected)
+        self.assertEqual(len(res), 8)

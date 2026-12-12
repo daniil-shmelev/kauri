@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2025-2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,68 +15,60 @@
 
 import unittest
 
-from kauri import TensorProductSum
-from kauri import Tree as T
-from kauri.trees import (
+from kauri import (
+    EMPTY_FOREST,
     EMPTY_ORDERED_FOREST,
-    EMPTY_PLANAR_TREE,
-    NoncommutativeForest,
+    LinearCombination,
     OrderedForest,
     PlanarTree,
+    Tensor,
 )
-
-trees = [
-    T(None),
-    T([]),
-    T([[]]),
-    T([[], []]),
-    T([[[]]]),
-    T([[], [], []]),
-    T([[], [[]]]),
-    T([[[], []]]),
-    T([[[[]]]]),
-]
+from kauri import Tree as T
 
 
-class TensorProductSumTests(unittest.TestCase):
-    def test_tensor(self):
-        t1 = T([]) @ T([[]]) + T([]) * T([]) @ T([[], []])
-        t2 = TensorProductSum([(1, T([]), T([[]])), (1, T([]) * T([]), T([[], []]))])
+class TensorProductTests(unittest.TestCase):
+    def test_tensor_sum(self):
+        t1 = T([]) @ T([[]]) + (T([]) * T([])) @ T([[], []])
+        t2 = LinearCombination(
+            {
+                Tensor((T([]), T([[]]))): 1,
+                Tensor((T([]) * T([]), T([[], []]))): 1,
+            }
+        )
         self.assertEqual(t1, t2)
 
-    def test_planar_tensor(self):
-        """TensorProductSum accepts PlanarTree and NoncommutativeForest."""
-        PT = PlanarTree
-        tp = TensorProductSum(
-            [
-                (1, EMPTY_ORDERED_FOREST, PT([])),
-                (1, PT([]).as_ordered_forest(), EMPTY_PLANAR_TREE),
-            ]
-        )
-        self.assertEqual(len(tp.term_list), 2)
-        # Stored as forests, not bare trees
-        for _c, f1, f2 in tp.term_list:
-            self.assertIsInstance(f1, NoncommutativeForest)
-            self.assertIsInstance(f2, NoncommutativeForest)
+    def test_nfold_tensor_associativity(self):
+        a, b, c = T([]), T([[]]), T([[], []])
+        t_left = (a @ b) @ c
+        t_right = a @ (b @ c)
+        self.assertIsInstance(t_left, Tensor)
+        self.assertEqual(t_left.rank, 3)
+        self.assertEqual(t_left, t_right)
+        self.assertEqual(hash(t_left), hash(t_right))
 
-    def test_planar_tensor_simplify(self):
-        """Simplify merges equal planar tensor terms."""
+    def test_planar_tensor(self):
         PT = PlanarTree
-        tp = TensorProductSum(
-            [
-                (1, PT([]).as_ordered_forest(), PT([[]]).as_ordered_forest()),
-                (2, PT([]).as_ordered_forest(), PT([[]]).as_ordered_forest()),
-            ]
-        )
-        simplified = tp.simplify()
-        self.assertEqual(len(simplified.term_list), 1)
-        self.assertEqual(simplified.term_list[0][0], 3)
+        tp = EMPTY_ORDERED_FOREST @ PT([]) + PT([]) @ EMPTY_ORDERED_FOREST
+        self.assertIsInstance(tp, LinearCombination)
+        self.assertEqual(len(tp), 2)
+        self.assertEqual(tp[EMPTY_ORDERED_FOREST @ PT([])], 1)
+        self.assertEqual(tp[PT([]) @ EMPTY_ORDERED_FOREST], 1)
+
+    def test_planar_tensor_merge(self):
+        PT = PlanarTree
+        tp = PT([]) @ PT([[]]) + 2 * (PT([]) @ PT([[]]))
+        self.assertEqual(len(tp), 1)
+        self.assertEqual(tp[PT([]) @ PT([[]])], 3)
 
     def test_planar_tensor_order_sensitive(self):
-        """Planar tensor products preserve sibling order."""
         PT = PlanarTree
         f1 = OrderedForest((PT([]), PT([[]])))
         f2 = OrderedForest((PT([[]]), PT([])))
-        tp1 = TensorProductSum([(1, f1, EMPTY_ORDERED_FOREST)])
-        tp2 = TensorProductSum([(1, f2, EMPTY_ORDERED_FOREST)])
+        tp1 = f1 @ EMPTY_ORDERED_FOREST
+        tp2 = f2 @ EMPTY_ORDERED_FOREST
         self.assertNotEqual(tp1, tp2)
+
+    def test_tensor_componentwise_mul(self):
+        t1 = T([]) @ EMPTY_FOREST
+        t2 = EMPTY_FOREST @ T([[]])
+        self.assertEqual(t1 * t2, T([]) @ T([[]]))

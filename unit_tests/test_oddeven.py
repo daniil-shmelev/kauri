@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2025-2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@
 import unittest
 
 from kauri import Tree as T
-from kauri import bck, exact_weights, id_sqrt, minus, plus, trees_up_to_order
+from kauri import bck, cem, exact_weights, id_sqrt, minus, plus, trees_up_to_order
 
 trees = [
     T([]),
@@ -76,20 +76,20 @@ plus_vals = [
 ]
 
 
-class BCKTests(unittest.TestCase):
+class OddEvenTests(unittest.TestCase):
     def test_id_sqrt(self):
         for t, s in zip(trees, id_sqrt_vals):
-            self.assertEqual(id_sqrt(t).singleton_reduced(), s)
+            self.assertEqual(cem._postprocess_convolve(id_sqrt(t)), s)
 
     def test_minus(self):
         for t, s in zip(trees, minus_vals):
-            self.assertEqual(minus(t).singleton_reduced(), s)
+            self.assertEqual(cem._postprocess_convolve(minus(t)), s)
 
     def test_plus(self):
         for t, s in zip(trees, plus_vals):
-            self.assertEqual(plus(t).singleton_reduced(), s)
+            self.assertEqual(cem._postprocess_convolve(plus(t)), s)
 
-    def test_id_sqrt_2(self):
+    def test_id_sqrt_squared(self):
         m = id_sqrt**2
         for t in trees_up_to_order(5):
             self.assertEqual(t, m(t))

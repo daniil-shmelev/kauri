@@ -15,12 +15,7 @@
 
 import unittest
 
-from kauri.trees import (
-    EMPTY_ORDERED_FOREST,
-    ForestSum,
-    NoncommutativeForest,
-    PlanarTree,
-)
+from kauri import EMPTY_ORDERED_FOREST, ZERO, LinearCombination, OrderedForest, PlanarTree
 
 
 class PlanarTreeArithmeticTests(unittest.TestCase):
@@ -31,227 +26,109 @@ class PlanarTreeArithmeticTests(unittest.TestCase):
         self.left_heavy = PlanarTree([[[]], []])
         self.right_heavy = PlanarTree([[], [[]]])
 
-    # -- Multiplication --
-
     def test_scalar_mul(self):
         result = 2 * self.bullet
-        self.assertIsInstance(result, ForestSum)
+        self.assertIsInstance(result, LinearCombination)
 
     def test_scalar_rmul(self):
         result = self.bullet * 3
-        self.assertIsInstance(result, ForestSum)
+        self.assertIsInstance(result, LinearCombination)
         self.assertEqual(result, 3 * self.bullet)
 
-    def test_tree_mul_produces_ncf(self):
+    def test_tree_mul_produces_ordered_forest(self):
         result = self.bullet * self.chain2
-        self.assertIsInstance(result, NoncommutativeForest)
+        self.assertIsInstance(result, OrderedForest)
 
     def test_tree_mul_noncommutative(self):
         left = self.bullet * self.chain2
         right = self.chain2 * self.bullet
         self.assertNotEqual(left, right)
 
-    def test_tree_mul_ncf(self):
-        ncf = NoncommutativeForest((self.chain2,))
-        result = self.bullet * ncf
-        self.assertEqual(result, NoncommutativeForest((self.bullet, self.chain2)))
+    def test_tree_mul_ordered_forest(self):
+        of = OrderedForest((self.chain2,))
+        self.assertEqual(self.bullet * of, OrderedForest((self.bullet, self.chain2)))
+        self.assertEqual(of * self.bullet, OrderedForest((self.chain2, self.bullet)))
 
-    def test_tree_rmul_ncf(self):
-        ncf = NoncommutativeForest((self.chain2,))
-        result = ncf * self.bullet
-        self.assertEqual(result, NoncommutativeForest((self.chain2, self.bullet)))
+    def test_tree_mul_linear_combination(self):
+        lc = LinearCombination({self.chain2: 1})
+        result = self.bullet * lc
+        self.assertIsInstance(result, LinearCombination)
+        self.assertEqual(result, OrderedForest((self.bullet, self.chain2)))
 
-    def test_tree_mul_forestsum(self):
-        fs = self.chain2.as_forest_sum()
-        result = self.bullet * fs
-        self.assertIsInstance(result, ForestSum)
-
-    # -- Power --
-
-    def test_pow_zero(self):
+    def test_pow(self):
         self.assertEqual(self.bullet**0, EMPTY_ORDERED_FOREST)
+        self.assertEqual(self.bullet**1, self.bullet)
+        self.assertEqual(self.bullet**3, OrderedForest((self.bullet, self.bullet, self.bullet)))
 
-    def test_pow_one(self):
-        result = self.bullet**1
-        self.assertIsInstance(result, NoncommutativeForest)
-
-    def test_pow_three(self):
-        result = self.bullet**3
-        expected = NoncommutativeForest((self.bullet, self.bullet, self.bullet))
-        self.assertEqual(result, expected)
-
-    # -- Addition / Subtraction --
-
-    def test_add_trees(self):
-        result = self.bullet + self.chain2
-        self.assertIsInstance(result, ForestSum)
-
-    def test_add_scalar(self):
-        result = self.bullet + 5
-        self.assertIsInstance(result, ForestSum)
-
-    def test_sub(self):
-        result = self.bullet - self.chain2
-        expected = self.bullet + (-self.chain2)
-        self.assertEqual(result, expected)
-
-    def test_neg(self):
-        result = -self.bullet
-        self.assertIsInstance(result, ForestSum)
-        self.assertEqual(self.bullet + result, ForestSum(()))
-
-    # -- Sign --
-
-    def test_sign_odd_nodes(self):
-        # bullet has 1 node (odd) => sign flips
-        self.assertEqual(self.bullet.sign(), -self.bullet)
-
-    def test_sign_even_nodes(self):
-        # chain2 has 2 nodes (even) => sign preserves
-        self.assertEqual(self.chain2.sign(), self.chain2.as_forest_sum())
-
-    # -- Equality --
-
-    def test_eq_same(self):
-        self.assertEqual(self.bullet, PlanarTree([]))
-
-    def test_eq_different(self):
-        self.assertNotEqual(self.bullet, self.chain2)
-
-    def test_eq_ncf(self):
-        ncf = NoncommutativeForest((self.bullet,))
-        self.assertEqual(self.bullet, ncf)
-
-    def test_eq_forestsum(self):
-        fs = self.bullet.as_forest_sum()
-        self.assertEqual(self.bullet, fs)
-
-    # -- as_forest_sum / as_ordered_forest --
-
-    def test_as_forest_sum(self):
-        fs = self.bullet.as_forest_sum()
-        self.assertIsInstance(fs, ForestSum)
-        self.assertEqual(len(fs.term_list), 1)
-
-    def test_as_ordered_forest(self):
-        of = self.bullet.as_ordered_forest()
-        self.assertIsInstance(of, NoncommutativeForest)
-
-
-class NoncommutativeForestArithmeticTests(unittest.TestCase):
-    def setUp(self):
-        self.bullet = PlanarTree([])
-        self.chain2 = PlanarTree([[]])
-        self.ncf = NoncommutativeForest((self.bullet, self.chain2))
-
-    # -- Power --
-
-    def test_pow_zero(self):
-        self.assertEqual(self.ncf**0, EMPTY_ORDERED_FOREST)
-
-    def test_pow_two(self):
-        result = self.ncf**2
-        expected = NoncommutativeForest((self.bullet, self.chain2, self.bullet, self.chain2))
-        self.assertEqual(result, expected)
-
-    # -- Addition / Subtraction --
-
-    def test_add_tree(self):
-        result = self.ncf + self.bullet
-        self.assertIsInstance(result, ForestSum)
-
-    def test_add_ncf(self):
-        result = self.ncf + self.ncf
-        self.assertIsInstance(result, ForestSum)
-
-    def test_sub(self):
-        result = self.ncf - self.ncf
-        self.assertEqual(result, ForestSum(()))
-
-    def test_neg(self):
-        result = -self.ncf
-        self.assertIsInstance(result, ForestSum)
-        self.assertEqual(self.ncf + result, ForestSum(()))
-
-    # -- Equality --
-
-    def test_eq_ncf(self):
-        other = NoncommutativeForest((self.bullet, self.chain2))
-        self.assertEqual(self.ncf, other)
-
-    def test_eq_different_order(self):
-        other = NoncommutativeForest((self.chain2, self.bullet))
-        self.assertNotEqual(self.ncf, other)
-
-    def test_eq_tree(self):
-        single = NoncommutativeForest((self.bullet,))
-        self.assertEqual(single, self.bullet)
-
-    def test_eq_forestsum(self):
-        fs = self.ncf.as_forest_sum()
-        self.assertEqual(self.ncf, fs)
-
-    # -- Sign --
+    def test_add_sub_neg(self):
+        self.assertIsInstance(self.bullet + self.chain2, LinearCombination)
+        self.assertIsInstance(self.bullet + 5, LinearCombination)
+        self.assertEqual(self.bullet - self.chain2, self.bullet + (-self.chain2))
+        self.assertEqual(self.bullet + (-self.bullet), ZERO)
 
     def test_sign(self):
-        # 3 nodes total (odd) => sign flips
-        self.assertEqual(self.ncf.sign(), -self.ncf)
+        self.assertEqual(self.bullet.sign(), -self.bullet)
+        self.assertEqual(self.chain2.sign(), self.chain2)
 
-    # -- Join (B+) --
-
-    def test_join(self):
-        result = self.ncf.join()
-        expected = PlanarTree([[], [[]]])
-        self.assertEqual(result, expected)
-
-    def test_join_roundtrip(self):
-        t = PlanarTree([[], [[]]])
-        children = [PlanarTree(rep) for rep in t.list_repr[:-1]]
-        ncf = NoncommutativeForest(tuple(children))
-        self.assertEqual(ncf.join(), t)
-
-    # -- as_forest_sum --
-
-    def test_as_forest_sum(self):
-        fs = self.ncf.as_forest_sum()
-        self.assertIsInstance(fs, ForestSum)
-        self.assertEqual(fs, self.ncf)
+    def test_equality(self):
+        self.assertEqual(self.bullet, PlanarTree([]))
+        self.assertNotEqual(self.bullet, self.chain2)
+        self.assertEqual(self.bullet, OrderedForest((self.bullet,)))
+        self.assertEqual(self.bullet, LinearCombination({self.bullet: 1}))
 
 
-class ForestSumInteropTests(unittest.TestCase):
+class OrderedForestArithmeticTests(unittest.TestCase):
     def setUp(self):
         self.bullet = PlanarTree([])
         self.chain2 = PlanarTree([[]])
-        self.fs = self.bullet.as_forest_sum()
+        self.of = OrderedForest((self.bullet, self.chain2))
 
-    def test_forestsum_mul_planartree(self):
-        result = self.fs * self.chain2
-        self.assertIsInstance(result, ForestSum)
+    def test_pow(self):
+        self.assertEqual(self.of**0, EMPTY_ORDERED_FOREST)
+        self.assertEqual(
+            self.of**2, OrderedForest((self.bullet, self.chain2, self.bullet, self.chain2))
+        )
 
-    def test_planartree_mul_forestsum(self):
-        result = self.chain2 * self.fs
-        self.assertIsInstance(result, ForestSum)
+    def test_add_sub_neg(self):
+        self.assertIsInstance(self.of + self.bullet, LinearCombination)
+        self.assertIsInstance(self.of + self.of, LinearCombination)
+        self.assertEqual(self.of - self.of, ZERO)
+        self.assertEqual(self.of + (-self.of), ZERO)
 
-    def test_forestsum_mul_preserves_order(self):
-        # bullet_fs * chain2 should have bullet before chain2
-        result = self.fs * self.chain2
-        # chain2 * bullet_fs should have chain2 before bullet
-        result2 = self.chain2 * self.fs
-        self.assertNotEqual(result, result2)
+    def test_equality(self):
+        self.assertEqual(self.of, OrderedForest((self.bullet, self.chain2)))
+        self.assertNotEqual(self.of, OrderedForest((self.chain2, self.bullet)))
+        self.assertEqual(OrderedForest((self.bullet,)), self.bullet)
+        self.assertEqual(self.of, LinearCombination({self.of: 1}))
 
-    def test_forestsum_add_planartree(self):
-        result = self.fs + self.chain2
-        self.assertIsInstance(result, ForestSum)
+    def test_sign(self):
+        self.assertEqual(self.of.sign(), -self.of)
 
-    def test_forestsum_eq_planartree(self):
-        self.assertEqual(self.fs, self.bullet)
+    def test_join(self):
+        self.assertEqual(self.of.join(), PlanarTree([[], [[]]]))
+        t = PlanarTree([[], [[]]])
+        self.assertEqual(t.unjoin().join(), t)
 
-    def test_forestsum_eq_ncf(self):
-        ncf = NoncommutativeForest((self.bullet,))
-        self.assertEqual(self.fs, ncf)
+
+class LinearCombinationPlanarInteropTests(unittest.TestCase):
+    def setUp(self):
+        self.bullet = PlanarTree([])
+        self.chain2 = PlanarTree([[]])
+        self.lc = LinearCombination({self.bullet: 1})
+
+    def test_mul_preserves_order(self):
+        left = self.lc * self.chain2
+        right = self.chain2 * self.lc
+        self.assertIsInstance(left, LinearCombination)
+        self.assertIsInstance(right, LinearCombination)
+        self.assertNotEqual(left, right)
+
+    def test_add_and_eq(self):
+        self.assertIsInstance(self.lc + self.chain2, LinearCombination)
+        self.assertEqual(self.lc, self.bullet)
+        self.assertEqual(self.lc, OrderedForest((self.bullet,)))
 
     def test_order_sensitivity(self):
-        """Noncommutativity: different orderings give different results."""
         left = PlanarTree([[], [[]]]) * PlanarTree([])
         right = PlanarTree([]) * PlanarTree([[], [[]]])
         self.assertNotEqual(left, right)

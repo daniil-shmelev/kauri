@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2025-2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,16 +17,16 @@ import math
 import unittest
 
 import sympy as sp
-from kauri import BSeries, bck, elementary_differential, exact_weights
+from kauri import EMPTY_FOREST, BSeries, bck, elementary_differential, exact_weights
 from kauri import Tree as T
 
 
-class BCKTests(unittest.TestCase):
+class BSeriesTests(unittest.TestCase):
     def test_elementary_differentials(self):
         y1 = sp.symbols("y1")
         y = sp.Matrix([y1])
         f = sp.Matrix([y1**2])
-        trees = [T(None), T([]), T([[]]), T([[], []]), T([[[]]]), T([[[]], []])]
+        trees = [EMPTY_FOREST, T([]), T([[]]), T([[], []]), T([[[]]]), T([[[]], []])]
         diffs = [
             sp.Matrix([y1]),
             sp.Matrix([y1**2]),
@@ -38,11 +38,11 @@ class BCKTests(unittest.TestCase):
         for t, d in zip(trees, diffs):
             self.assertEqual(d, elementary_differential(t, f, y))
 
-    def test_elementary_differentials_2(self):
+    def test_elementary_differentials_2d(self):
         y1, y2 = sp.symbols("y1 y2")
         y = sp.Matrix([y1, y2])
         f = sp.Matrix([y1 * y2, y1 + y2])
-        trees = [T(None), T([]), T([[]]), T([[], []])]
+        trees = [EMPTY_FOREST, T([]), T([[]]), T([[], []])]
         diffs = [
             sp.Matrix([y1, y2]),
             sp.Matrix([y1 * y2, y1 + y2]),
@@ -58,9 +58,8 @@ class BCKTests(unittest.TestCase):
         f = sp.Matrix([y1])
         bs = BSeries(y, f, exact_weights, 8)
         expr = sp.Poly(bs.symbolic_expr.subs(bs.y[0], 1)[0, 0], bs.h)
-        c = expr.all_coeffs()[::-1]
-        for i, c_ in enumerate(c):
-            self.assertAlmostEqual(1 / math.factorial(i), c_)
+        for i, c_ in enumerate(expr.all_coeffs()[::-1]):
+            self.assertAlmostEqual(1 / math.factorial(i), float(c_))
 
     def test_y_sq(self):
         y1 = sp.symbols("y1")
@@ -68,35 +67,26 @@ class BCKTests(unittest.TestCase):
         f = sp.Matrix([y1**2])
         bs = BSeries(y, f, exact_weights, 8)
         expr = sp.Poly(bs.symbolic_expr.subs(bs.y[0], 1)[0, 0], bs.h)
-        c = expr.all_coeffs()
-        for c_ in c:
-            self.assertAlmostEqual(1, c_)
+        for c_ in expr.all_coeffs():
+            self.assertAlmostEqual(1.0, float(c_))
 
-    def test_extra_variables(self):
+    def test_validation_errors(self):
         y1, y2 = sp.symbols("y1 y2")
-        y = sp.Matrix([y1])
-        f = sp.Matrix([y1 * y2])
-
         with self.assertRaises(ValueError):
-            BSeries(y, f, exact_weights, 1)
-
-    def test_misspecified(self):
-        y1, y2 = sp.symbols("y1 y2")
-        y = sp.Matrix([y1, y2])
-        f = sp.Matrix([[y1 * y2, y2], [y1, y2]])
-
+            BSeries(sp.Matrix([y1]), sp.Matrix([y1 * y2]), exact_weights, 1)
         with self.assertRaises(ValueError):
-            BSeries(y, f, exact_weights, 1)
+            BSeries(sp.Matrix([y1, y2]), sp.Matrix([[y1 * y2, y2], [y1, y2]]), exact_weights, 1)
 
     def test_inverse(self):
         y1 = sp.symbols("y1")
         y = sp.Matrix([y1])
         f = sp.Matrix([y1**2])
-        bs1 = BSeries(y, f, exact_weights, 5)
-        bs2 = BSeries(y, f, exact_weights & bck.antipode, 5)
+        ew = bck.bind(exact_weights)
+        bs1 = BSeries(y, f, ew, 5)
+        bs2 = BSeries(y, f, ew & bck.antipode, 5)
         bs3 = BSeries(y, f, bs2.weights * bs1.weights, 5)
         expr = sp.Poly(bs3.symbolic_expr.subs(bs3.y[0], 1)[0, 0], bs3.h)
         c = expr.all_coeffs()
-        self.assertAlmostEqual(1.0, c[-1])
+        self.assertAlmostEqual(1.0, float(c[-1]))
         for c_ in c[:-1]:
             self.assertAlmostEqual(0.0, float(c_))

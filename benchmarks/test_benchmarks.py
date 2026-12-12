@@ -13,7 +13,7 @@
 # limitations under the License.
 # =========================================================================
 
-"""CodSpeed / pytest-benchmark suite for core kauri operations."""
+"""CodSpeed / pytest-benchmark suite for core kauri v3 operations."""
 
 from __future__ import annotations
 
@@ -34,11 +34,10 @@ from kauri import (
     pgl,
     planar_oddeven,
 )
-from kauri.mkw.mkw import forest_coproduct_impl as mkw_forest_coproduct
 
 
 def _clear_all_caches() -> None:
-    """Clear all functools caches and Map memoization dicts across kauri."""
+    """Clear all functools caches, HopfAlgebra caches, and Map caches across kauri."""
     for mod_name, mod in list(sys.modules.items()):
         if mod is None or not (mod_name == "kauri" or mod_name.startswith("kauri.")):
             continue
@@ -46,6 +45,9 @@ def _clear_all_caches() -> None:
             cache_clear = getattr(obj, "cache_clear", None)
             if callable(cache_clear):
                 cache_clear()
+
+    for alg in (bck, cem, gl, mkw, nck, pgl, lb_substitution):
+        alg.clear_cache()
 
     cfree_rk4._lb_character = None
     cfree_rk4._symmetry_defect = None
@@ -145,7 +147,7 @@ def test_bench_mkw_antipode_order5(benchmark):
 def test_bench_mkw_forest_coproduct_order5(benchmark):
     _bench_cold(
         benchmark,
-        lambda forests: [mkw_forest_coproduct(f) for f in forests],
+        lambda forests: [mkw.coproduct(f) for f in forests],
         _ORDERED_FORESTS_UP_TO_5,
     )
 
