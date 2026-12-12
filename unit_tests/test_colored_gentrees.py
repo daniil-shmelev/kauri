@@ -1,161 +1,155 @@
+# Copyright 2026 Daniil Shmelev
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# =========================================================================
+
 import unittest
 
 from kauri import (
+    EMPTY_FOREST,
+    EMPTY_ORDERED_FOREST,
     OrderedForest,
     PlanarTree,
     Tree,
     bck,
+    canonical_to_recursive_permutation,
     colored_ordered_forest_to_idx,
     colored_ordered_forests,
     colored_ordered_forests_of_order,
     colored_ordered_forests_up_to_order,
+    colored_planar_tree_to_idx,
     colored_planar_trees_of_order,
     colored_planar_trees_up_to_order,
+    colored_tree_to_idx,
+    colored_trees,
     colored_trees_of_order,
     colored_trees_up_to_order,
     ident,
     idx_to_colored_ordered_forest,
+    idx_to_colored_planar_tree,
+    idx_to_colored_tree,
     ordered_forests_of_order,
+    planar_canonical_to_recursive_permutation,
+    planar_recursive_to_canonical_permutation,
     planar_trees_of_order,
+    recursive_to_canonical_permutation,
     trees_of_order,
 )
-from kauri.utils import _apply_color_sequence, _list_repr_to_color_sequence
+
+
+def _apply_colors(shape, color_iter, cls):
+    c = next(color_iter)
+    ch = tuple(_apply_colors(sub, color_iter, cls) for sub in shape.children)
+    return cls.from_children(ch, color=c)
 
 
 class ColoredTreeGenerationTests(unittest.TestCase):
     def test_d1_matches_unlabelled_counts(self):
-        """With 1 color, colored trees == unlabelled trees."""
         for n in range(1, 6):
-            unlabelled_count = sum(1 for _ in trees_of_order(n))
-            colored_count = sum(1 for _ in colored_trees_of_order(n, 1))
-            self.assertEqual(unlabelled_count, colored_count, f"order {n}")
+            self.assertEqual(
+                sum(1 for _ in trees_of_order(n)),
+                sum(1 for _ in colored_trees_of_order(n, 1)),
+            )
 
     def test_d2_known_counts(self):
-        """Hand-verified counts for d=2."""
-        # order 1: 2 single-node trees (color 0 or 1)
-        # order 2: 4 trees (2 root colors x 2 child colors, no symmetry)
-        # order 3: 14 (shape [[]] gives 8; shape [[],[]] gives 6 after dedup)
-        expected = {1: 2, 2: 4, 3: 14}
-        for n, count in expected.items():
-            result = sum(1 for _ in colored_trees_of_order(n, 2))
-            self.assertEqual(count, result, f"order {n}, d=2")
+        for n, count in {0: 1, 1: 2, 2: 4, 3: 14}.items():
+            self.assertEqual(count, sum(1 for _ in colored_trees_of_order(n, 2)))
 
     def test_correctness_nodes_and_colors(self):
-        """All generated trees have correct node count and valid colors."""
-        d = 3
         for n in range(1, 5):
-            for t in colored_trees_of_order(n, d):
+            for t in colored_trees_of_order(n, 3):
                 self.assertEqual(t.nodes(), n)
-                self.assertLessEqual(t.colors(), d)
+                self.assertLessEqual(t.colors(), 3)
 
     def test_no_duplicates(self):
-        """No duplicate trees in output."""
         for n in range(1, 5):
             for d in range(1, 4):
                 trees = list(colored_trees_of_order(n, d))
-                self.assertEqual(len(trees), len(set(trees)), f"duplicates at order {n}, d={d}")
+                self.assertEqual(len(trees), len(set(trees)))
 
     def test_bck_antipode_property(self):
-        """antipode * ident == counit for all colored trees up to order 4, d=2."""
         m = bck.antipode * ident
         for t in colored_trees_up_to_order(4, 2):
-            self.assertEqual(bck.counit(t), m(t), f"failed for {t}")
+            self.assertEqual(bck.counit(t), m(t), msg=repr(t))
 
     def test_round_trip_color_sequence(self):
-        """Extract color sequence from a colored tree, reapply to its shape, get the same tree."""
         for t in colored_trees_of_order(3, 3):
-            colors = _list_repr_to_color_sequence(t.list_repr)
-            reconstructed = Tree(_apply_color_sequence(t.unlabelled_repr, iter(colors)))
+            colors = t.color_sequence()
+            reconstructed = _apply_colors(t.unlabelled(), iter(colors), Tree)
             self.assertEqual(t, reconstructed)
+
+    def test_indexing_and_permutations(self):
+        trees = colored_trees(2, 4)
+        self.assertIs(trees[0], EMPTY_FOREST)
+        for idx, t in enumerate(trees):
+            self.assertEqual(colored_tree_to_idx(t, 2, 4), idx)
+            self.assertEqual(idx_to_colored_tree(idx, 2, 4), t)
+
+        perm = canonical_to_recursive_permutation(2, 4)
+        inv = recursive_to_canonical_permutation(2, 4)
+        self.assertEqual(len(perm), len(trees) - 1)
+        self.assertEqual(inv[perm].tolist(), list(range(len(perm))))
 
 
 class ColoredPlanarTreeGenerationTests(unittest.TestCase):
-    def test_d1_matches_uncoloured_counts(self):
-        """With 1 color, colored planar trees == uncoloured planar trees."""
-        for n in range(1, 6):
-            uncoloured = sum(1 for _ in planar_trees_of_order(n))
-            coloured = sum(1 for _ in colored_planar_trees_of_order(n, 1))
-            self.assertEqual(uncoloured, coloured, f"order {n}")
-
-    def test_counts_are_catalan_times_d_pow_n(self):
-        """Planar trees have no symmetry, so count = catalan(n) * d^n."""
+    def test_counts_and_types(self):
         for n in range(1, 6):
             catalan_count = sum(1 for _ in planar_trees_of_order(n))
             for d in range(1, 4):
-                expected = catalan_count * d**n
-                result = sum(1 for _ in colored_planar_trees_of_order(n, d))
-                self.assertEqual(expected, result, f"order {n}, d={d}")
-
-    def test_yields_planar_trees(self):
-        """All generated objects are PlanarTree instances."""
-        for t in colored_planar_trees_of_order(3, 2):
-            self.assertIsInstance(t, PlanarTree)
-
-    def test_correctness_nodes(self):
-        """All generated trees have correct node count."""
-        d = 3
-        for n in range(1, 5):
-            for t in colored_planar_trees_of_order(n, d):
-                self.assertEqual(t.nodes(), n)
-
-    def test_no_duplicates(self):
-        """No duplicate planar trees in output."""
-        for n in range(1, 5):
-            for d in range(1, 4):
                 trees = list(colored_planar_trees_of_order(n, d))
-                self.assertEqual(len(trees), len(set(trees)), f"duplicates at order {n}, d={d}")
+                self.assertEqual(len(trees), catalan_count * d**n)
+                self.assertEqual(len(trees), len(set(trees)))
+                for t in trees:
+                    self.assertIsInstance(t, PlanarTree)
+                    self.assertEqual(t.nodes(), n)
 
-    def test_up_to_order_includes_empty(self):
-        """colored_planar_trees_up_to_order(n, d) starts with the empty tree."""
+    def test_order_zero_and_round_trip(self):
         trees = list(colored_planar_trees_up_to_order(0, 2))
-        self.assertEqual(len(trees), 1)
-        self.assertEqual(trees[0].nodes(), 0)
-
-    def test_round_trip_color_sequence(self):
-        """Extract color sequence, reapply to shape, get the same planar tree."""
+        self.assertEqual(trees, [EMPTY_ORDERED_FOREST])
         for t in colored_planar_trees_of_order(3, 3):
-            colors = _list_repr_to_color_sequence(t.list_repr)
-            reconstructed = PlanarTree(_apply_color_sequence(t.unlabelled_repr, iter(colors)))
+            reconstructed = _apply_colors(t.unlabelled(), iter(t.color_sequence()), PlanarTree)
             self.assertEqual(t, reconstructed)
+
+    def test_planar_indexing_and_permutations(self):
+        trees = list(colored_planar_trees_up_to_order(3, 2))
+        for idx, t in enumerate(trees):
+            self.assertEqual(colored_planar_tree_to_idx(t, 2, 3), idx)
+            self.assertEqual(idx_to_colored_planar_tree(idx, 2, 3), t)
+        perm = planar_canonical_to_recursive_permutation(2, 3)
+        inv = planar_recursive_to_canonical_permutation(2, 3)
+        self.assertEqual(inv[perm].tolist(), list(range(len(perm))))
 
 
 class ColoredOrderedForestGenerationTests(unittest.TestCase):
-    def test_d1_counts_are_next_catalan_numbers(self):
-        """Ordered forests with n nodes are counted by Catalan(n)."""
-        expected = {0: 1, 1: 1, 2: 2, 3: 5, 4: 14}
-        for n, count in expected.items():
-            result = sum(1 for _ in ordered_forests_of_order(n))
-            self.assertEqual(count, result, f"order {n}")
-
-    def test_colored_counts_are_d_pow_n_times_uncolored(self):
-        """Planar forest shapes have no symmetry."""
+    def test_counts_and_ordering(self):
+        for n, count in {0: 1, 1: 1, 2: 2, 3: 5, 4: 14}.items():
+            self.assertEqual(sum(1 for _ in ordered_forests_of_order(n)), count)
         for n in range(0, 5):
             uncolored = sum(1 for _ in ordered_forests_of_order(n))
             for d in range(1, 4):
-                colored = sum(1 for _ in colored_ordered_forests_of_order(n, d))
-                self.assertEqual(uncolored * d**n, colored, f"order {n}, d={d}")
+                colored = list(colored_ordered_forests_of_order(n, d))
+                self.assertEqual(len(colored), uncolored * d**n)
+                for f in colored:
+                    self.assertIsInstance(f, OrderedForest)
 
-    def test_yields_ordered_forests(self):
-        """All generated objects are OrderedForest instances."""
-        for f in colored_ordered_forests_of_order(3, 2):
-            self.assertIsInstance(f, OrderedForest)
+        forests2 = list(colored_ordered_forests_of_order(2, 2))
+        self.assertEqual([len(f) for f in forests2], [2, 2, 2, 2, 1, 1, 1, 1])
 
-    def test_order_two_lists_words_before_singletons(self):
-        """Enumeration is by total order, then recursive forest word order."""
-        forests = list(colored_ordered_forests_of_order(2, 2))
-        self.assertEqual([f.num_trees() for f in forests], [2, 2, 2, 2, 1, 1, 1, 1])
-
-    def test_up_to_order_starts_with_empty(self):
-        forests = list(colored_ordered_forests_up_to_order(0, 2))
-        self.assertEqual(len(forests), 1)
-        self.assertEqual(forests[0].nodes(), 0)
+        forests0 = list(colored_ordered_forests_up_to_order(0, 2))
+        self.assertEqual(forests0, [EMPTY_ORDERED_FOREST])
 
     def test_index_round_trip(self):
         forests = colored_ordered_forests(2, 3)
         for idx, forest in enumerate(forests):
             self.assertEqual(colored_ordered_forest_to_idx(forest, 2, 3), idx)
             self.assertEqual(idx_to_colored_ordered_forest(idx, 2, 3), forest)
-
-
-if __name__ == "__main__":
-    unittest.main()

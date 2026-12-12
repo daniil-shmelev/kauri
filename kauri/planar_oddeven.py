@@ -12,188 +12,169 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # =========================================================================
-"""
-This module provides instances of ``kauri.Map`` related to the odd-even
-decomposition applied to the NCK Hopf algebra
-:cite:`aguiar2006combinatorial`.
 
-The ``minus`` map is computed via the convolution formula
+"""Odd-even decomposition of the identity in the NCK (planar) Hopf algebra."""
 
-.. math::
+from __future__ import annotations
 
-    \\tau^- = \\mu \\circ (\\overline{S} \\otimes \\mathrm{Id}) \\circ
-    \\Delta(\\mathrm{Id}^{1/2}(\\tau))
+from functools import cache
+from typing import Any
 
-where :math:`\\overline{S}(\\tau) := (-1)^{|\\tau|}S(\\tau)` and the
-coproduct is extended to the :class:`~kauri.trees.ForestSum` returned by
-:math:`\\mathrm{Id}^{1/2}`.  The ``plus`` map is then derived
-recursively from the factorisation
-:math:`\\mathrm{Id} = \\mathrm{Id}^+ \\cdot \\mathrm{Id}^-` in the
-NCK convolution algebra:
-
-.. math::
-
-    \\tau^+ = \\tau - \\tau^- - \\sum_{(\\tau)}'
-    (\\tau'_{(1)})^+ \\cdot (\\tau'_{(2)})^-
-"""
+from .core.basis import EMPTY_ORDERED_FOREST, PlanarTree, _BasisElement, _canonical_basis
+from .core.linear import LinearCombination
+from .hopf.maps import Map, sign_factor
+from .hopf.nck import (
+    _mul_ordered_basis,
+    _nck_antipode_forest_basis,
+    _nck_coproduct_tree_terms,
+    nck,
+)
 
 __all__ = ["id_sqrt", "minus", "plus"]
 
-from functools import cache
 
-from .generic_algebra import anti_forest_apply, apply_map, forest_apply, func_product, sign_factor
-from .maps import Map
-from .nck.nck import antipode_impl, coproduct_impl
-from .trees import ForestSum, PlanarTree, TensorProductSum
-
-
-def _planar_ident(t):
-    """Identity returning ForestSum."""
-    return t.as_forest_sum()
-
-
-# ---------------------------------------------------------------------------
-# Id^{1/2}
-# ---------------------------------------------------------------------------
+def _apply_planar_id_sqrt_forest(b: _BasisElement) -> LinearCombination:
+    if b is EMPTY_ORDERED_FOREST:
+        return LinearCombination._from_dict({EMPTY_ORDERED_FOREST: 1}, "ordered_forest", clean=True)
+    if type(b) is PlanarTree:
+        return _planar_id_sqrt_tree(b)
+    trees = b._trees  # type: ignore[attr-defined]
+    res = _planar_id_sqrt_tree(trees[0])
+    for i in range(1, len(trees)):
+        res = res * _planar_id_sqrt_tree(trees[i])
+    return res
 
 
 @cache
-def _planar_id_sqrt(t):
-    if not isinstance(t, PlanarTree):
-        raise TypeError(
-            f"planar_oddeven.id_sqrt expects a PlanarTree, not {type(t)}. "
-            "Use oddeven.id_sqrt for Tree."
-        )
-    fs_t = t.as_forest_sum()
-    if t.list_repr is None:
-        return fs_t
-    if len(t.list_repr) == 1:
-        return fs_t * 0.5
-    # Convolution square of IDENTITY via planar coproduct
-    ident_sq = func_product(t, _planar_ident, _planar_ident, coproduct_impl)
-    # Subtract the two edge terms => middle terms only
-    out = ident_sq.as_forest_sum() - 2 * fs_t
-    # Apply id_sqrt to each tree in the middle terms
-    out = apply_map(out, _planar_id_sqrt)
-    return (fs_t - out) * 0.5
+def _planar_id_sqrt_tree(t: PlanarTree) -> LinearCombination:
+    if not t._children:
+        return LinearCombination._from_dict({t: 0.5}, "ordered_forest", clean=True)
 
-
-id_sqrt = Map(_planar_id_sqrt)
-id_sqrt.__doc__ = """
-The square root of the identity map in the NCK Hopf algebra,
-:math:`\\mathrm{Id}^{1/2}`. The unique multiplicative map such that
-:math:`\\mathrm{Id}^{1/2} \\cdot \\mathrm{Id}^{1/2} = \\mathrm{Id}`
-where the product is the convolution in the NCK Hopf algebra
-:cite:`aguiar2006combinatorial`.
-
-**Example usage:**
-
-.. kauri-exec::
-
-    for t in kr.planar_trees_of_order(3):
-        kr.display(t, "\\u2192", planar_oddeven.id_sqrt(t), rationalise=True)
-"""
-
-
-# ---------------------------------------------------------------------------
-# Extend NCK coproduct to ForestSum
-# ---------------------------------------------------------------------------
-
-
-def _extend_coproduct_to_forestsum(fs):
-    """Extend the NCK coproduct from trees to a ForestSum.
-
-    For a forest f = t1·t2·…·tk the coproduct is the ordered product
-    Δ(t1)·Δ(t2)·…·Δ(tk), and this is extended linearly over the sum.
-    """
-    all_terms = []
-    for c, forest in fs.term_list:
-        cp = None
-        for tree in forest.tree_list:
-            tree_cp = coproduct_impl(tree)
-            cp = tree_cp if cp is None else cp * tree_cp
-        if cp is not None:
-            all_terms.extend((c * tc, lf, rf) for tc, lf, rf in cp.term_list)
-    return TensorProductSum(tuple(all_terms)).simplify()
-
-
-# ---------------------------------------------------------------------------
-# Minus via convolution formula
-# ---------------------------------------------------------------------------
-#
-#   τ⁻ = μ ∘ (S̄ ⊗ Id) ∘ Δ(Id^{1/2}(τ))
-#
-# where S̄(τ) := (-1)^{|τ|} S(τ) and S is the NCK antipode (an
-# anti-homomorphism, so we use anti_forest_apply).
-
-
-@cache
-def _planar_minus(t):
-    """Compute Id⁻ via the convolution formula on Δ(Id^{1/2}(t))."""
-    if t.list_repr is None:
-        return t.as_forest_sum()
-    sqrt_t = _planar_id_sqrt(t)
-    cp = _extend_coproduct_to_forestsum(sqrt_t)
-    terms = []
-    for c, left, right in cp.term_list:
-        s_left = sign_factor(left) * anti_forest_apply(left, antipode_impl)
-        product = c * s_left * right.as_forest_sum()
-        terms.extend(product.term_list)
-    return ForestSum(tuple(terms)).simplify()
-
-
-# ---------------------------------------------------------------------------
-# Plus via recursive factorisation Id = Id⁺ · Id⁻
-# ---------------------------------------------------------------------------
-#
-# For each tree t with Δ(t) = t⊗e + e⊗t + Σ':
-#   plus(t) = t − minus(t) − Σ'_middle plus(left)·minus(right)
-
-
-@cache
-def _planar_plus(t):
-    """Derive Id⁺ recursively from the factorisation Id = Id⁺ · Id⁻."""
-    if t.list_repr is None:
-        return t.as_forest_sum()
-    fs_t = t.as_forest_sum()
-    cp = coproduct_impl(t)
-    middle_terms = []
-    for c, left, right_forest in cp.term_list:
-        right = right_forest[0]
-        if right.list_repr is None or right.list_repr == t.list_repr:
+    terms = _nck_coproduct_tree_terms(t)
+    acc: dict[_BasisElement, Any] = {t: 0.5}
+    for left, right, c in terms:
+        if left is EMPTY_ORDERED_FOREST or right is EMPTY_ORDERED_FOREST:
             continue
-        product = c * forest_apply(left, _planar_plus) * _planar_minus(right)
-        middle_terms.extend(product.term_list)
-    middle = ForestSum(tuple(middle_terms))
-    return (fs_t - _planar_minus(t) - middle).simplify()
+        s_left = _apply_planar_id_sqrt_forest(left)
+        s_right = _planar_id_sqrt_tree(right)  # type: ignore[arg-type]
+        scale = -0.5 * c
+        for bl, cl in s_left._terms.items():
+            for br, cr in s_right._terms.items():
+                prod = _canonical_basis(_mul_ordered_basis(bl, br))
+                nv = acc.get(prod, 0.0) + scale * cl * cr
+                if nv == 0.0:
+                    acc.pop(prod, None)
+                else:
+                    acc[prod] = nv
+    return LinearCombination._from_dict(acc, "ordered_forest", clean=True)
 
 
-minus = Map(_planar_minus)
-minus.__doc__ = """
-The minus (odd) part of the identity in the NCK Hopf algebra.
-Satisfies :math:`\\mathrm{Id}^+ \\cdot \\mathrm{Id}^- = \\mathrm{Id}`
-where :math:`\\cdot` is the NCK convolution product
-:cite:`aguiar2006combinatorial`.
+def _planar_id_sqrt_basis(b: _BasisElement) -> LinearCombination:
+    if b._domain != "ordered_forest":
+        raise TypeError(
+            f"planar_oddeven.id_sqrt expects a PlanarTree or OrderedForest, "
+            f"got {type(b).__name__}. Use oddeven.id_sqrt for Tree / Forest."
+        )
+    return _apply_planar_id_sqrt_forest(_canonical_basis(b))
 
-**Example usage:**
 
-.. kauri-exec::
+@cache
+def _planar_minus_tree(t: PlanarTree) -> LinearCombination:
+    # minus(t) = mu o (S_bar @ id) o Delta(id_sqrt(t)), using nck.coproduct on LinearCombination!
+    sq = _planar_id_sqrt_tree(t)
+    cp = nck.coproduct(sq)
+    acc: dict[_BasisElement, Any] = {}
+    for tensor, c in cp._terms.items():
+        left, right = tensor._factors  # type: ignore[attr-defined]
+        s_left = _nck_antipode_forest_basis(left)
+        scale = c * sign_factor(left)
+        for bl, cl in s_left._terms.items():
+            prod = _canonical_basis(_mul_ordered_basis(bl, right))
+            nv = acc.get(prod, 0.0) + scale * cl
+            if nv == 0.0:
+                acc.pop(prod, None)
+            else:
+                acc[prod] = nv
+    return LinearCombination._from_dict(acc, "ordered_forest", clean=True)
 
-    for t in kr.planar_trees_of_order(3):
-        kr.display(t, "\\u2192", planar_oddeven.minus(t), rationalise=True)
-"""
 
-plus = Map(_planar_plus)
-plus.__doc__ = """
-The plus (even) part of the identity in the NCK Hopf algebra.
-Satisfies :math:`\\mathrm{Id}^+ \\cdot \\mathrm{Id}^- = \\mathrm{Id}`
-where :math:`\\cdot` is the NCK convolution product
-:cite:`aguiar2006combinatorial`.
+def _planar_minus_forest(b: _BasisElement) -> LinearCombination:
+    if b is EMPTY_ORDERED_FOREST:
+        return LinearCombination._from_dict({EMPTY_ORDERED_FOREST: 1}, "ordered_forest", clean=True)
+    if type(b) is PlanarTree:
+        return _planar_minus_tree(b)
+    trees = b._trees  # type: ignore[attr-defined]
+    res = _planar_minus_tree(trees[0])
+    for i in range(1, len(trees)):
+        res = res * _planar_minus_tree(trees[i])
+    return res
 
-**Example usage:**
 
-.. kauri-exec::
+def _planar_minus_basis(b: _BasisElement) -> LinearCombination:
+    if b._domain != "ordered_forest":
+        raise TypeError(
+            f"planar_oddeven.minus expects a PlanarTree or OrderedForest, got {type(b).__name__}. "
+            "Use oddeven.minus for Tree / Forest."
+        )
+    return _planar_minus_forest(_canonical_basis(b))
 
-    for t in kr.planar_trees_of_order(3):
-        kr.display(t, "\\u2192", planar_oddeven.plus(t), rationalise=True)
-"""
+
+@cache
+def _planar_plus_tree(t: PlanarTree) -> LinearCombination:
+    # Recursive factorisation Id = Id^+ . Id^- in NCK:
+    # plus(t) = t - minus(t) - sum' plus(left) . minus(right)
+    terms = _nck_coproduct_tree_terms(t)
+    acc: dict[_BasisElement, Any] = {t: 1.0}
+    m_t = _planar_minus_tree(t)
+    for mb, mc in m_t._terms.items():
+        nv = acc.get(mb, 0.0) - mc
+        if nv == 0.0:
+            acc.pop(mb, None)
+        else:
+            acc[mb] = nv
+
+    for left, right, c in terms:
+        if left is EMPTY_ORDERED_FOREST or right is EMPTY_ORDERED_FOREST:
+            continue
+        p_left = _planar_plus_forest(left)
+        m_right = _planar_minus_tree(right)  # type: ignore[arg-type]
+        for pl_b, pl_c in p_left._terms.items():
+            for mr_b, mr_c in m_right._terms.items():
+                prod = _canonical_basis(_mul_ordered_basis(pl_b, mr_b))
+                nv = acc.get(prod, 0.0) - c * pl_c * mr_c
+                if nv == 0.0:
+                    acc.pop(prod, None)
+                else:
+                    acc[prod] = nv
+    return LinearCombination._from_dict(acc, "ordered_forest", clean=True)
+
+
+def _planar_plus_forest(b: _BasisElement) -> LinearCombination:
+    if b is EMPTY_ORDERED_FOREST:
+        return LinearCombination._from_dict({EMPTY_ORDERED_FOREST: 1}, "ordered_forest", clean=True)
+    if type(b) is PlanarTree:
+        return _planar_plus_tree(b)
+    trees = b._trees  # type: ignore[attr-defined]
+    res = _planar_plus_tree(trees[0])
+    for i in range(1, len(trees)):
+        res = res * _planar_plus_tree(trees[i])
+    return res
+
+
+def _planar_plus_basis(b: _BasisElement) -> LinearCombination:
+    if b._domain != "ordered_forest":
+        raise TypeError(
+            f"planar_oddeven.plus expects a PlanarTree or OrderedForest, got {type(b).__name__}. "
+            "Use oddeven.plus for Tree / Forest."
+        )
+    return _planar_plus_forest(_canonical_basis(b))
+
+
+id_sqrt = Map(_planar_id_sqrt_basis, algebra=nck, extension="basis")
+"""Square root of the identity ``Id^{1/2}`` in the NCK convolution algebra."""
+
+minus = Map(_planar_minus_basis, algebra=nck, extension="basis")
+"""Odd (minus) component of the identity in the NCK Hopf algebra."""
+
+plus = Map(_planar_plus_basis, algebra=nck, extension="basis")
+"""Even (plus) component of the identity in the NCK Hopf algebra."""

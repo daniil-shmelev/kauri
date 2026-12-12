@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # =========================================================================
+
 import unittest
 
 import kauri
@@ -22,7 +23,7 @@ PT = kauri.PlanarTree
 
 
 def graft(*children):
-    return PT([child.list_repr for child in children])
+    return PT.from_children(children)
 
 
 LEAF = PT([])
@@ -65,7 +66,7 @@ def cfees25_table_values():
     four_leaves = graft(LEAF, LEAF, LEAF, LEAF)
 
     return {
-        kauri.EMPTY_PLANAR_TREE: R(1),
+        kauri.EMPTY_ORDERED_FOREST: R(1),
         LEAF: R(1),
         C2: R(1, 2),
         two_leaves: (2 * x - 5) / (32 * (x - 1)),
@@ -93,7 +94,7 @@ def cfees25_table_values():
 
 
 class ReusedStageCFMethodTests(unittest.TestCase):
-    def test_reused_stage_class_is_exported(self):
+    def test_reused_stage_exported(self):
         self.assertTrue(hasattr(kauri, "ReusedStageCFMethod"))
         self.assertIs(kauri.ReusedStageCFMethod, kauri.cf.ReusedStageCFMethod)
 
@@ -108,21 +109,17 @@ class ReusedStageCFMethodTests(unittest.TestCase):
         self.assertEqual(rk.a, expected_a)
         self.assertEqual(rk.b, expected_b)
 
-    def test_cfees25_character_matches_published_table_at_x_one_tenth(self):
+    def test_cfees25_character_matches_published_table(self):
         alpha = cfees25_method().lb_character()
         for tree, expected in cfees25_table_values().items():
-            self.assertEqual(
-                sympy.simplify(alpha(tree) - expected),
-                0,
-                msg=f"tree {tree.list_repr}",
-            )
+            self.assertEqual(sympy.simplify(alpha(tree) - expected), 0, msg=repr(tree))
 
     def test_cfees25_reported_orders(self):
         method = cfees25_method()
         self.assertEqual(method.planar_order(limit=3), 2)
         self.assertEqual(method.planar_antisymmetric_order(limit=6), 5)
 
-    def test_cfees27_canonical_low_order_smoke(self):
+    def test_cfees27_low_order_smoke(self):
         method = cfees27_method()
         alpha = method.lb_character()
         self.assertEqual(sympy.simplify(alpha(LEAF) - 1), 0)
@@ -131,12 +128,4 @@ class ReusedStageCFMethodTests(unittest.TestCase):
         defect = method.symmetry_defect_map()
         for order in (1, 2):
             for tree in kauri.planar_trees_of_order(order):
-                self.assertEqual(
-                    sympy.simplify(defect(tree)),
-                    0,
-                    msg=f"order {order}, tree {tree.list_repr}",
-                )
-
-
-if __name__ == "__main__":
-    unittest.main()
+                self.assertEqual(sympy.simplify(defect(tree)), 0, msg=repr(tree))

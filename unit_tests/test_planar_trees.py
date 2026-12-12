@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2025-2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,8 +15,7 @@
 
 import unittest
 
-from kauri.gentrees import planar_trees_of_order, planar_trees_up_to_order
-from kauri.trees import OrderedForest, PlanarTree
+from kauri import OrderedForest, PlanarTree, planar_trees_of_order, planar_trees_up_to_order
 
 
 class PlanarTreeTests(unittest.TestCase):
@@ -39,11 +38,13 @@ class PlanarTreeTests(unittest.TestCase):
         t2 = PlanarTree([[]])
         forest = OrderedForest((t2,))
 
-        # t1 * forest should prepend: (t1, t2)
         left = t1 * forest
-        # forest * t1 should append: (t2, t1)
         right = forest * t1
 
         self.assertNotEqual(left, right)
         self.assertEqual(left, OrderedForest((t1, t2)))
         self.assertEqual(right, OrderedForest((t2, t1)))
+
+    def test_empty_planar_tree_disallowed(self):
+        with self.assertRaises(TypeError):
+            PlanarTree(None)

@@ -1,4 +1,4 @@
-# Copyright 2025 Daniil Shmelev
+# Copyright 2026 Daniil Shmelev
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,35 +13,41 @@
 # limitations under the License.
 # =========================================================================
 
-"""
-Algebraic manipulation of rooted trees for the analysis of B-series and Runge-Kutta schemes.
-"""
+"""Algebraic manipulation of rooted trees for B-series, Hopf algebras, and Runge-Kutta schemes."""
 
-__version__ = "2.3.0"
+__version__ = "3.0.0"
 
 __all__ = [
-    # Core types
+    # Core basis & linear algebra (Layers 1-2)
     "Tree",
-    "Forest",
-    "CommutativeForest",
-    "NoncommutativeForest",
     "PlanarTree",
+    "Forest",
     "OrderedForest",
-    "EMPTY_PLANAR_TREE",
-    "ForestSum",
-    "TensorProductSum",
-    "EMPTY_TREE",
+    "Tensor",
+    "LinearCombination",
     "EMPTY_FOREST",
     "EMPTY_ORDERED_FOREST",
-    "EMPTY_FOREST_SUM",
-    "ZERO_FOREST_SUM",
-    # Maps
+    "ZERO",
+    "tensor_apply",
+    # Hopf framework & algebras (Layer 3)
+    "Algebra",
+    "Coalgebra",
+    "HopfAlgebra",
+    "Coaction",
     "Map",
+    "TensorMap",
+    "bck",
+    "cem",
+    "gl",
+    "mkw",
+    "nck",
+    "pgl",
+    "lb_substitution",
     "ident",
     "sign",
     "exact_weights",
     "omega",
-    # Tree generation
+    # Tree & forest enumeration
     "trees_of_order",
     "trees_up_to_order",
     "colored_trees_of_order",
@@ -68,6 +74,7 @@ __all__ = [
     "planar_recursive_to_canonical_permutation",
     # Display
     "display",
+    "to_svg",
     # Runge-Kutta
     "RK",
     "rk_symbolic_weight",
@@ -99,27 +106,33 @@ __all__ = [
     "lie_midpoint",
     "cfree_rk3",
     "cfree_rk4",
-    # Odd-even decomposition
+    # Odd-even decompositions
+    "oddeven",
+    "planar_oddeven",
     "id_sqrt",
     "minus",
     "plus",
-    # Submodules
-    "bck",
-    "cem",
-    "gl",
-    "mkw",
-    "nck",
-    "pgl",
-    "lb_substitution",
-    "oddeven",
-    "planar_oddeven",
 ]
 
-from . import bck, cem, gl, lb_substitution, mkw, nck, oddeven, pgl, planar_oddeven
+import kauri.oddeven as oddeven
+import kauri.planar_oddeven as planar_oddeven
+
 from .bseries import BSeries, elementary_differential
 from .cf import CFMethod, ReusedStageCFMethod
 from .cf_methods import cfree_rk3, cfree_rk4, lie_euler, lie_midpoint
-from .display import display
+from .core import (
+    EMPTY_FOREST,
+    EMPTY_ORDERED_FOREST,
+    ZERO,
+    Forest,
+    LinearCombination,
+    OrderedForest,
+    PlanarTree,
+    Tensor,
+    Tree,
+    tensor_apply,
+)
+from .display import display, to_svg
 from .gentrees import (
     canonical_to_recursive_permutation,
     colored_ordered_forest_to_idx,
@@ -146,7 +159,25 @@ from .gentrees import (
     trees_of_order,
     trees_up_to_order,
 )
-from .maps import Map, exact_weights, ident, omega, sign
+from .hopf import (
+    Algebra,
+    Coaction,
+    Coalgebra,
+    HopfAlgebra,
+    Map,
+    TensorMap,
+    bck,
+    cem,
+    exact_weights,
+    gl,
+    ident,
+    lb_substitution,
+    mkw,
+    nck,
+    omega,
+    pgl,
+    sign,
+)
 from .oddeven import id_sqrt, minus, plus
 from .rk import RK, rk_order_cond, rk_symbolic_weight
 from .rk_methods import (
@@ -167,20 +198,4 @@ from .rk_methods import (
     ralston_rk3,
     ralston_rk4,
     rk4,
-)
-from .trees import (
-    EMPTY_FOREST,
-    EMPTY_FOREST_SUM,
-    EMPTY_ORDERED_FOREST,
-    EMPTY_PLANAR_TREE,
-    EMPTY_TREE,
-    ZERO_FOREST_SUM,
-    CommutativeForest,
-    Forest,
-    ForestSum,
-    NoncommutativeForest,
-    OrderedForest,
-    PlanarTree,
-    TensorProductSum,
-    Tree,
 )
